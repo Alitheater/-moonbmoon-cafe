@@ -9,30 +9,35 @@
 :root{color-scheme:dark;--bg:#111;--panel:#1b1b1b;--panel2:#242424;--text:#f7f5f0;--muted:#aaa;--gold:#d17d0a;--line:#343434}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,sans-serif}.wrap{max-width:1180px;margin:auto;padding:22px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}.mark{width:42px;height:42px;border:1px solid var(--gold);border-radius:14px;display:grid;place-items:center;color:var(--gold);font-size:21px}.brand h1{font-size:19px;margin:0}.muted{color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:15px}.login{max-width:420px;margin:7vh auto;position:relative;isolation:isolate;pointer-events:auto}.login-field{display:block;position:relative;width:100%;pointer-events:auto}.login-field label{display:block;position:static;pointer-events:auto}.login-field .field{position:relative;z-index:1;pointer-events:auto;touch-action:manipulation}.login #loginBtn{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-height:46px;pointer-events:auto;touch-action:manipulation}.field{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#101010;color:white;font:inherit;margin:7px 0 14px;direction:ltr;text-align:left}.btn{border:0;border-radius:10px;background:var(--gold);color:#111;padding:11px 17px;font:700 14px Vazirmatn;cursor:pointer}.btn2{background:#333;color:#fff}.hidden{display:none!important}.error{color:#ff8585;min-height:24px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:18px 0}.stat{background:var(--panel2);padding:15px;border-radius:13px}.stat strong{font-size:25px;display:block}.stat span{font-size:12px;color:var(--muted)}.nav{display:flex;gap:7px;flex-wrap:wrap;margin:17px 0}.tab{background:#242424;border:1px solid var(--line);color:#eee;padding:9px 13px;border-radius:9px;font:500 13px Vazirmatn;cursor:pointer}.tab.active{border-color:var(--gold);color:#f3b35d}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.tablewrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}table{width:100%;border-collapse:separate;border-spacing:0;min-width:720px}td,th{padding:12px 9px;border-bottom:1px solid var(--line);text-align:right;font-size:13px;vertical-align:middle}th{color:#e5b46e;background:#222;position:sticky;top:0;white-space:nowrap}tbody tr:hover{background:#242424}.field{min-height:42px;max-width:100%}.product-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:#202020;border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}.product-form label{font-size:12px;color:#c9c4ba}.product-form .field{margin:5px 0 0}.product-form .wide{grid-column:1/-1}.section-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.empty{color:var(--muted);padding:22px;text-align:center}.hint{font-size:12px;color:var(--muted);line-height:1.9}
 @media(max-width:760px){.wrap{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:12px}.stat strong{font-size:21px}.card{padding:13px;border-radius:13px}.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tab{width:100%;min-height:43px;padding:8px 5px}.product-form{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px}.product-form .wide{grid-column:1/-1}.top{align-items:flex-start}.top h3{font-size:16px}.tablewrap{margin:0 -2px;width:calc(100% + 4px)}table{min-width:760px}td,th{padding:9px 7px}.field{font-size:13px}}@media(max-width:390px){.product-form{grid-template-columns:1fr}.product-form .wide{grid-column:auto}.brand h1{font-size:17px}}
-/* Dedicated full-screen login layout */
-body:has(#login:not(.hidden)){min-height:100svh;overflow-x:hidden;background:radial-gradient(ellipse at 50% 35%,#29231a 0%,#111 62%)}
-body:has(#login:not(.hidden)) .wrap{min-height:100svh;max-width:none;padding:0;display:grid;place-items:center}
-body:has(#login:not(.hidden)) .brand{position:fixed;top:22px;right:24px;margin:0;z-index:1}
-#login.login{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:10000;width:min(440px,calc(100vw - 32px));max-width:none;margin:0;padding:clamp(22px,5vw,34px);border:1px solid #55432c;border-radius:22px;background:#1b1b1b;box-shadow:0 24px 80px #000b;isolation:isolate;display:block;touch-action:pan-y}
-#login.login *{pointer-events:auto}
-#login.login h2{margin:0 0 8px;text-align:center;font-size:23px}
-#login.login>p.muted{text-align:center;margin:0 0 25px}
-#login .login-field{display:block;width:100%;margin:0 0 16px}
-#login .login-field label{display:block;margin-bottom:7px;font-size:14px;color:#ddd;pointer-events:none}
-#login .login-field .field{position:static;z-index:auto;width:100%;height:52px;margin:0;padding:12px 14px;border:1px solid #555;border-radius:12px;font-size:16px;touch-action:manipulation}
-#login .login-field .field:focus{outline:2px solid #d17d0a;outline-offset:1px;border-color:#d17d0a}
-#login #loginBtn{display:flex;width:100%;height:52px;margin-top:8px;position:static;z-index:auto;border-radius:12px;font-size:16px;touch-action:manipulation}
-#login #loginError{margin:12px 0 0;text-align:center}
-#login .hint{text-align:center;margin:12px 0 0}
-@media(max-width:480px){body:has(#login:not(.hidden)) .brand{top:14px;right:16px}#login.login{padding:24px 20px}}
+/* Isolated login overlay: only the actual controls receive touch events */
+body:has(#login:not(.hidden)){min-height:100svh;overflow:hidden;background:#111}
+body:has(#login:not(.hidden)) .wrap{min-height:100svh;max-width:none;padding:0}
+body:has(#login:not(.hidden)) .brand{position:fixed;top:18px;right:20px;z-index:1}
+#login{position:fixed!important;inset:0!important;z-index:999999!important;width:100vw!important;height:100svh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:radial-gradient(ellipse at center,#29231a,#111 72%)!important;display:grid;place-items:center;transform:none!important;pointer-events:none!important;isolation:isolate}
+#login.hidden{display:none!important}
+#login .login-panel{pointer-events:none;width:min(420px,calc(100vw - 32px));padding:28px 22px;background:#1b1b1b;border:1px solid #55432c;border-radius:20px;box-shadow:0 20px 60px #0009;text-align:center}
+#login .login-panel h2{margin:0 0 8px;font-size:23px}
+#login .login-panel>.muted{margin:0 0 22px}
+#login input,#login button{pointer-events:auto!important;position:relative!important;display:block;width:100%;height:52px;min-height:52px;margin:0 0 14px;touch-action:manipulation;transform:none!important}
+#login input{padding:12px 14px;border:1px solid #555;border-radius:11px;background:#101010;color:#fff;font:16px Vazirmatn,sans-serif;direction:ltr;text-align:left}
+#login input:focus{outline:2px solid #d17d0a;outline-offset:1px}
+#login button{justify-content:center;margin:4px 0 10px;border-radius:11px;font-size:16px}
+#login #loginError{min-height:24px;margin:8px 0;text-align:center}
+#login .hint{margin:8px 0 0}
 </style></head>
 <body><main class="wrap">
 <header class="brand"><div class="mark">猫</div><div><h1>مون‌ب‌مون</h1><small class="muted">پنل مدیریت کافه</small></div></header>
-<section id="login" class="card login"><h2>ورود مدیران</h2><p class="muted">با ایمیل و رمز عبور حساب مدیریتی وارد شوید.</p>
-<div class="login-field"><label for="email">ایمیل</label><input id="email" class="field" type="email" autocomplete="username" placeholder="name@example.com"></div>
-<div class="login-field"><label for="password">رمز عبور</label><input id="password" class="field" type="password" autocomplete="current-password"></div>
-<button id="loginBtn" class="btn" type="button">ورود به پنل</button><p id="loginError" class="error"></p>
-<p class="hint">دسترسی فقط برای کارکنان فعال ثبت‌شده در سامانه مجاز است.</p></section>
+<section id="login" aria-label="ورود مدیران">
+<div class="login-panel">
+<h2>ورود مدیران</h2>
+<p class="muted">با ایمیل و رمز عبور حساب مدیریتی وارد شوید.</p>
+<input id="email" class="field" type="email" autocomplete="username" placeholder="ایمیل" aria-label="ایمیل">
+<input id="password" class="field" type="password" autocomplete="current-password" placeholder="رمز عبور" aria-label="رمز عبور">
+<button id="loginBtn" class="btn" type="button">ورود به پنل</button>
+<p id="loginError" class="error"></p>
+<p class="hint">دسترسی فقط برای کارکنان فعال ثبت‌شده در سامانه مجاز است.</p>
+</div>
+</section>
 <section id="app" class="hidden">
 <div class="top"><div><h2 style="margin:0">داشبورد</h2><small id="userLabel" class="muted"></small></div><button id="logout" class="btn btn2">خروج</button></div>
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
