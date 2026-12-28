@@ -20,6 +20,11 @@ body:has(#login:not(.hidden)) .wrap{min-height:100vh;min-height:100svh;max-width
 #login input,#login button{position:static;display:block;width:100%;height:52px;min-height:52px;margin:0 0 14px;pointer-events:auto;touch-action:manipulation;transform:none}
 #login input{padding:12px 14px;border:1px solid #555;border-radius:11px;background:#101010;color:#fff;font:16px Vazirmatn,sans-serif;direction:ltr;text-align:left}
 #login input:focus{outline:2px solid #d17d0a;outline-offset:1px}
+/* Prevent sticky touch hover/active styling from making the password field appear selected */
+#login input,#login button{-webkit-tap-highlight-color:transparent}
+#login input:hover,#login input:active{background:#101010;border-color:#555;box-shadow:none}
+#login input:focus:not(:focus-visible){outline:none;box-shadow:none}
+
 #login button{justify-content:center;margin:4px 0 10px;border-radius:11px;font-size:16px}
 #login #loginError{min-height:24px;margin:8px 0;text-align:center}
 #login .hint{margin:8px 0 0}
