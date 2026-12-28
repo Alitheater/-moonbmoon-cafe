@@ -33,16 +33,16 @@ const $=id=>document.getElementById(id);
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"],actions:true},
  orders:{table:"orders",select:"id,order_type,status,total_toman,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","ثبت"],actions:true},
- products:{table:"menu_products",select:"id,name,price_toman,stock_status,prep_minutes",heads:["محصول","قیمت (تومان)","موجودی","آماده‌سازی"],actions:true},
+ products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
  customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
-let tab="reservations";
+let tab="reservations";let categoryOptions=[];
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}}
-async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(30);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+ (tab==="products" ? '<td><input class="field product-name" data-id="'+esc(o.id)+'" value="'+esc(o.name)+'" style="min-width:170px;margin:0;padding:7px"></td><td><input class="field product-price" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.price_toman)+'" style="min-width:120px;margin:0;padding:7px"></td><td>'+esc(fmt(o.stock_status))+'</td><td><input class="field product-prep" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.prep_minutes??"")+'" style="min-width:85px;margin:0;padding:7px"></td>' : c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(fmt(o[k]))+'</td>').join("")) +(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
+async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';if(tab==="products"){const cats=await db.from("menu_categories").select("id,name").eq("is_active",true).order("sort_order");categoryOptions=cats.data||[]}const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(100);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+ (tab==="products" ? '<td><input class="field product-name" data-id="'+esc(o.id)+'" value="'+esc(o.name)+'" style="min-width:170px;margin:0;padding:7px"></td><td><select class="field product-category" data-id="'+esc(o.id)+'" style="min-width:180px;margin:0;padding:7px">'+categoryOptions.map(x=>'<option value="'+x.id+'" '+(x.id===o.category_id?"selected":"")+' >'+esc(x.name)+'</option>').join("")+'</select></td><td><input class="field product-price" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.price_toman)+'" style="min-width:120px;margin:0;padding:7px"></td><td>'+esc(fmt(o.stock_status))+'</td><td><input class="field product-prep" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.prep_minutes??"")+'" style="min-width:85px;margin:0;padding:7px"></td>' : c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(fmt(o[k]))+'</td>').join("")) +(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
 
 function actionControl(kind,o){
  const maps={
@@ -60,10 +60,10 @@ $("dataArea").addEventListener("click",async ev=>{
  if(productButton){
   const id=productButton.dataset.id;
   const get=(cls)=>$("dataArea").querySelector('.'+cls+'[data-id="'+id+'"]');
-  const name=get("product-name").value.trim(),price=Number(get("product-price").value),prepRaw=get("product-prep").value,stock=get("action-select").value;
+  const name=get("product-name").value.trim(),category_id=get("product-category").value,price=Number(get("product-price").value),prepRaw=get("product-prep").value,stock=get("action-select").value;
   if(!name||!Number.isFinite(price)||price<0){alert("نام و قیمت معتبر وارد کنید.");return}
   productButton.disabled=true;productButton.textContent="در حال ذخیره…";
-  const {error}=await db.from("menu_products").update({name,price_toman:Math.round(price),prep_minutes:prepRaw===""?null:Number(prepRaw),stock_status:stock}).eq("id",id);
+  const {error}=await db.from("menu_products").update({name,category_id,price_toman:Math.round(price),prep_minutes:prepRaw===""?null:Number(prepRaw),stock_status:stock}).eq("id",id);
   if(error){alert("ذخیره نشد: "+error.message);productButton.disabled=false;productButton.textContent="ذخیره محصول";return}
   productButton.textContent="ذخیره شد";await load();await stats();return;
  }
