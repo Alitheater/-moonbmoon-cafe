@@ -22,7 +22,7 @@
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
 <nav class="nav"><button class="tab active" data-tab="reservations">رزروها</button><button class="tab" data-tab="orders">سفارش‌ها</button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="customers">مشتریان</button></nav>
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">رزروهای اخیر</h3><button id="refresh" class="btn btn2">به‌روزرسانی</button></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
-<p class="hint">این نسخه شامل ورود امن و مشاهده اطلاعات پایه است. عملیات تغییر وضعیت، ثبت سفارش و اتصال پیام‌رسان پس از تکمیل تست‌های اختصاصی فعال می‌شوند.</p>
+<p class="hint">مدیریت وضعیت رزرو، سفارش، موجودی محصولات و وضعیت میزها از این پنل انجام می‌شود. اتصال پیام‌رسان و گردش کامل سفارش مشتری در مرحله بعد تکمیل می‌شود.</p>
 </section></main>
 <script>
 function bootSupabase(){
@@ -31,10 +31,10 @@ const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY);
 const $=id=>document.getElementById(id);
 const configs={
- reservations:{table:"reservations",select:"requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"]},
- orders:{table:"orders",select:"order_type,status,total_toman,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","ثبت"]},
- products:{table:"menu_products",select:"name,price_toman,stock_status,prep_minutes",heads:["محصول","قیمت (تومان)","موجودی","آماده‌سازی"]},
- tables:{table:"cafe_tables",select:"table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"]},
+ reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"],actions:true},
+ orders:{table:"orders",select:"id,order_type,status,total_toman,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","ثبت"],actions:true},
+ products:{table:"menu_products",select:"id,name,price_toman,stock_status,prep_minutes",heads:["محصول","قیمت (تومان)","موجودی","آماده‌سازی"],actions:true},
+ tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
  customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
@@ -42,7 +42,28 @@ let tab="reservations";
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}}
-async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(30);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}const rows=data.map(o=>Object.values(o));$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(fmt(v))+'</td>').join("")+'</tr>').join("")+'</tbody></table>'}
+async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(30);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(fmt(o[k]))+'</td>').join("")+(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
+
+function actionControl(kind,o){
+ const maps={
+ reservations:[["pending","در انتظار"],["urgent_review","بررسی فوری"],["approved","تأیید"],["rejected","رد"],["cancelled","لغو"],["completed","انجام‌شده"],["no_show","عدم مراجعه"]],
+ orders:[["pending","در انتظار"],["accepted","پذیرفته"],["preparing","در حال آماده‌سازی"],["ready","آماده"],["completed","تحویل‌شده"],["rejected","رد"]],
+ products:[["available","موجود"],["out_of_stock","ناموجود"],["hidden","مخفی"]],
+ tables:[["free","آزاد"],["reserved","رزروشده"],["occupied","اشغال"],["extension_requested","درخواست تمدید"],["blocked","مسدود"],["cleaning","در حال نظافت"]]
+ };
+ const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
+ return '<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
+}
+$("dataArea").addEventListener("click",async ev=>{
+ const b=ev.target.closest(".save-action");if(!b)return;
+ const kind=b.dataset.kind,id=b.dataset.id,col=kind==="products"?"stock_status":"status";
+ const sel=$("dataArea").querySelector('.action-select[data-kind="'+kind+'"][data-id="'+id+'"]');
+ b.disabled=true;b.textContent="در حال ثبت…";
+ const {error}=await db.from(configs[kind].table).update({[col]:sel.value}).eq("id",id);
+ if(error){alert("ثبت نشد: "+error.message);b.disabled=false;b.textContent="ثبت تغییر";return}
+ b.textContent="ثبت شد";await load();await stats();
+});
+
 async function enter(user){const {data,error}=await db.from("staff_profiles").select("display_name,role,is_active").eq("user_id",user.id).maybeSingle();if(error||!data?.is_active){await db.auth.signOut();$("loginError").textContent="این حساب به‌عنوان کارمند فعال ثبت نشده است.";return} $("login").classList.add("hidden");$("app").classList.remove("hidden");$("userLabel").textContent=(data.display_name||user.email)+" · "+(data.role==="owner"?"مدیر اصلی":"اپراتور");await stats();await load()}
 $("loginBtn").onclick=async()=>{$("loginError").textContent="";const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginError").textContent="ورود ناموفق: "+error.message;return}await enter(data.user)};
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
