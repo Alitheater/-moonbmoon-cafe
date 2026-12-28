@@ -24,8 +24,8 @@
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">رزروهای اخیر</h3><button id="refresh" class="btn btn2">به‌روزرسانی</button></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
 <p class="hint">این نسخه شامل ورود امن و مشاهده اطلاعات پایه است. عملیات تغییر وضعیت، ثبت سفارش و اتصال پیام‌رسان پس از تکمیل تست‌های اختصاصی فعال می‌شوند.</p>
 </section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+function bootSupabase(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY);
@@ -49,4 +49,17 @@ $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 document.querySelectorAll(".tab").forEach(b=>b.onclick=async()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");tab=b.dataset.tab;await load()});
 $("refresh").onclick=async()=>{await stats();await load()};
 db.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
+}
+(function loadSupabase(){
+ const urls=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
+ const button=document.getElementById("loginBtn"), error=document.getElementById("loginError");
+ if(button){button.disabled=true;button.textContent="در حال آماده‌سازی…";}
+ function tryLoad(i){
+  if(i>=urls.length){if(button){button.disabled=true;button.textContent="ورود به پنل";}if(error)error.textContent="کتابخانه اتصال بارگذاری نشد؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.";return;}
+  const script=document.createElement("script");script.src=urls[i];
+  script.onload=()=>{if(window.supabase&&window.supabase.createClient){if(button){button.disabled=false;button.textContent="ورود به پنل";}bootSupabase();}else{script.remove();tryLoad(i+1);}};
+  script.onerror=()=>{script.remove();tryLoad(i+1);};document.head.appendChild(script);
+ }
+ tryLoad(0);
+})();
 </script></body></html>
