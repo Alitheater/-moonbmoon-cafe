@@ -28,7 +28,61 @@
 function bootSupabase(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
-const db=window.supabase.createClient(URL,KEY);
+
+// Lightweight native REST client: no external SDK/CDN is required.
+const STORE="moonbmoon_admin_session";
+let session=null;
+try{session=JSON.parse(localStorage.getItem(STORE)||"null")}catch{}
+const headers=()=>({"apikey":KEY,"Authorization":"Bearer "+(session?.access_token||KEY),"Content-Type":"application/json"});
+async function request(path,opts={}){
+ const res=await fetch(URL+path,{...opts,headers:{...headers(),...(opts.headers||{})}});
+ const raw=await res.text();let body=null;try{body=raw?JSON.parse(raw):null}catch{}
+ if(!res.ok)return {data:null,error:{message:body?.message||body?.msg||raw||("HTTP "+res.status),code:body?.code}};
+ return {data:body,error:null,headers:res.headers};
+}
+const db={
+ auth:{
+  async signInWithPassword({email,password}){
+   const r=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});
+   if(r.error)return {data:null,error:r.error};
+   session=r.data;localStorage.setItem(STORE,JSON.stringify(session));
+   return {data:{user:session.user,session},error:null};
+  },
+  async signOut(){session=null;localStorage.removeItem(STORE);return {error:null}},
+  async getSession(){return {data:{session:session?.access_token?session:null},error:null}}
+ }
+};
+db.from=(table)=>{
+ let method="GET",payload=null,columns="*",filters=[],sort="",max=null,head=false,count=false,single=false;
+ const q={
+  select(cols="*",opts={}){columns=cols;head=!!opts.head;count=opts.count==="exact";return q},
+  eq(k,v){filters.push([k,"eq."+String(v)]);return q},
+  order(k,o={}){sort=k+"."+(o.ascending===false?"desc":"asc");return q},
+  limit(n){max=n;return q},
+  update(v){method="PATCH";payload=v;return q},
+  insert(v){method="POST";payload=v;return q},
+  maybeSingle(){single=true;return run()},
+  then(resolve,reject){return run().then(resolve,reject)}
+ };
+ async function run(){
+  const params=new URLSearchParams();
+  if(method==="GET")params.set("select",columns);
+  filters.forEach(([k,v])=>params.append(k,v));
+  if(sort)params.set("order",sort);
+  if(max!==null)params.set("limit",String(max));
+  let path="/rest/v1/"+encodeURIComponent(table)+(params.toString()?"?"+params.toString():"");
+  const h={};if(count)h.Prefer="count=exact";if(method==="POST"||method==="PATCH")h.Prefer=(h.Prefer?h.Prefer+", ":"")+"return=representation";
+  const r=await request(path,{method:head?"HEAD":method,headers:h,body:payload===null?undefined:JSON.stringify(payload)});
+  if(r.error)return {data:null,error:r.error,count:null};
+  let data=r.data;
+  if(single)data=Array.isArray(data)?(data[0]||null):data;
+  const range=r.headers?.get("content-range");
+  const n=range&&range.includes("/")?Number(range.split("/")[1]):null;
+  return {data,error:null,count:Number.isFinite(n)?n:null};
+ }
+ return q;
+};
+
 const $=id=>document.getElementById(id);
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"],actions:true},
@@ -85,28 +139,5 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=async()=>{document.queryS
 $("refresh").onclick=async()=>{await stats();await load()};
 db.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
 }
-(function loadSupabase(){
- const urls=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
- const button=document.getElementById("loginBtn"), error=document.getElementById("loginError");
- if(button){button.disabled=true;button.textContent="در حال آماده‌سازی…";}
- function failLoad(){
-  if(button){button.disabled=true;button.textContent="اتصال برقرار نشد";}
-  if(error)error.textContent="کتابخانه ورود بارگذاری نشد. اتصال اینترنت به منبع سرویس برقرار نیست؛ لطفاً بعداً دوباره تلاش کنید.";
- }
- function tryLoad(i){
-  if(i>=urls.length){
-   import("https://esm.sh/@supabase/supabase-js@2").then(mod=>{
-    if(!mod||!mod.createClient)throw new Error("کتابخانه معتبر نیست");
-    window.supabase={createClient:mod.createClient};
-    if(button){button.disabled=false;button.textContent="ورود به پنل";}
-    bootSupabase();
-   }).catch(failLoad);
-   return;
-  }
-  const script=document.createElement("script");script.src=urls[i];
-  script.onload=()=>{if(window.supabase&&window.supabase.createClient){if(button){button.disabled=false;button.textContent="ورود به پنل";}bootSupabase();}else{script.remove();tryLoad(i+1);}};
-  script.onerror=()=>{script.remove();tryLoad(i+1);};document.head.appendChild(script);
- }
- tryLoad(0);
-})();
+bootSupabase();
 </script></body></html>
