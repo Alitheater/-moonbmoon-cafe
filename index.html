@@ -42,7 +42,7 @@ let tab="reservations";
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}}
-async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(30);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(fmt(o[k]))+'</td>').join("")+(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
+async function load(){const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(30);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+(tab==="products" ? '<td><input class="field product-name" data-id="'+esc(o.id)+'" value="'+esc(o.name)+'" style="min-width:170px;margin:0;padding:7px"></td><td><input class="field product-price" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.price_toman)+'" style="min-width:120px;margin:0;padding:7px"></td><td>'+esc(fmt(o.stock_status))+'</td><td><input class="field product-prep" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.prep_minutes??"")+'" style="min-width:85px;margin:0;padding:7px"></td>' : c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(fmt(o[k]))+'</td>').join(""))+(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
 
 function actionControl(kind,o){
  const maps={
@@ -51,10 +51,22 @@ function actionControl(kind,o){
  products:[["available","موجود"],["out_of_stock","ناموجود"],["hidden","مخفی"]],
  tables:[["free","آزاد"],["reserved","رزروشده"],["occupied","اشغال"],["extension_requested","درخواست تمدید"],["blocked","مسدود"],["cleaning","در حال نظافت"]]
  };
+ if(kind==="products") return '<select class="field action-select" data-kind="products" data-id="'+esc(o.id)+'" style="min-width:125px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.products.map(x=>'<option value="'+x[0]+'" '+(x[0]===o.stock_status?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn product-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ذخیره محصول</button>';
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
  return '<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
 }
 $("dataArea").addEventListener("click",async ev=>{
+ const productButton=ev.target.closest(".product-save");
+ if(productButton){
+  const id=productButton.dataset.id;
+  const get=(cls)=>$("dataArea").querySelector('.'+cls+'[data-id="'+id+'"]');
+  const name=get("product-name").value.trim(),price=Number(get("product-price").value),prepRaw=get("product-prep").value,stock=get("action-select").value;
+  if(!name||!Number.isFinite(price)||price<0){alert("نام و قیمت معتبر وارد کنید.");return}
+  productButton.disabled=true;productButton.textContent="در حال ذخیره…";
+  const {error}=await db.from("menu_products").update({name,price_toman:Math.round(price),prep_minutes:prepRaw===""?null:Number(prepRaw),stock_status:stock}).eq("id",id);
+  if(error){alert("ذخیره نشد: "+error.message);productButton.disabled=false;productButton.textContent="ذخیره محصول";return}
+  productButton.textContent="ذخیره شد";await load();await stats();return;
+ }
  const b=ev.target.closest(".save-action");if(!b)return;
  const kind=b.dataset.kind,id=b.dataset.id,col=kind==="products"?"stock_status":"status";
  const sel=$("dataArea").querySelector('.action-select[data-kind="'+kind+'"][data-id="'+id+'"]');
