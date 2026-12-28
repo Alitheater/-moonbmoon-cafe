@@ -28,7 +28,7 @@
 function bootSupabase(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
-const db=window.supabase.createClient(URL,KEY);
+const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"],actions:true},
