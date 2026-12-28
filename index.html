@@ -89,8 +89,20 @@ db.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
  const urls=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
  const button=document.getElementById("loginBtn"), error=document.getElementById("loginError");
  if(button){button.disabled=true;button.textContent="در حال آماده‌سازی…";}
+ function failLoad(){
+  if(button){button.disabled=true;button.textContent="اتصال برقرار نشد";}
+  if(error)error.textContent="کتابخانه ورود بارگذاری نشد. اتصال اینترنت به منبع سرویس برقرار نیست؛ لطفاً بعداً دوباره تلاش کنید.";
+ }
  function tryLoad(i){
-  if(i>=urls.length){if(button){button.disabled=true;button.textContent="ورود به پنل";}if(error)error.textContent="کتابخانه اتصال بارگذاری نشد؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.";return;}
+  if(i>=urls.length){
+   import("https://esm.sh/@supabase/supabase-js@2").then(mod=>{
+    if(!mod||!mod.createClient)throw new Error("کتابخانه معتبر نیست");
+    window.supabase={createClient:mod.createClient};
+    if(button){button.disabled=false;button.textContent="ورود به پنل";}
+    bootSupabase();
+   }).catch(failLoad);
+   return;
+  }
   const script=document.createElement("script");script.src=urls[i];
   script.onload=()=>{if(window.supabase&&window.supabase.createClient){if(button){button.disabled=false;button.textContent="ورود به پنل";}bootSupabase();}else{script.remove();tryLoad(i+1);}};
   script.onerror=()=>{script.remove();tryLoad(i+1);};document.head.appendChild(script);
