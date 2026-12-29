@@ -229,7 +229,7 @@ function syncRequestFields(){
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",()=>{syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و موقعیت تحویل را با GPS ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
+$("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و موقعیت تحویل را با GPS ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
 ["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
 $("getDeliveryLocation").addEventListener("click",()=>{
