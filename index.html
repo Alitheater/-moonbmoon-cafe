@@ -205,7 +205,7 @@ $("dataArea").addEventListener("click",async ev=>{
   const deposit=kind==="reservations"?Number($("dataArea").querySelector('.deposit-edit[data-id="'+id+'"]').value):null;
   if(kind==="reservations"&&(!Number.isSafeInteger(deposit)||deposit<0)){alert("مبلغ بیعانه معتبر نیست.");b.disabled=false;b.textContent="ثبت تغییر";return}
   const {data,error}=await db.rpc("manager_initial_approve",{p_kind:kind==="orders"?"order":"reservation",p_id:id,p_deposit_toman:deposit});
-  if(error||!data?.ok){alert("تأیید اولیه انجام نشد: "+(error?.message||data?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت تغییر";return}
+  if(error||!data?.ok){const messages={RESERVATION_TABLE_REQUIRED:"پیش از تأیید رزرو، ابتدا یک میز مناسب به آن تخصیص دهید.",PAYMENT_AMOUNT_REQUIRED:"مبلغ قابل پرداخت باید بیشتر از صفر باشد.",INVALID_DEPOSIT:"مبلغ بیعانه معتبر نیست."};alert(messages[error?.message]||"تأیید اولیه انجام نشد: "+(error?.message||data?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت تغییر";return}
   alert("تأیید اولیه ثبت شد. مبلغ قابل پرداخت: "+Number(data.amount_toman).toLocaleString("fa-IR")+" تومان. اکنون مشتری باید فیش را ارسال کند.");
   await load();await stats();return;
  }
