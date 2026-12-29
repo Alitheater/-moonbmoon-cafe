@@ -60,7 +60,7 @@ input,select{display:block;width:100%;margin-top:5px;padding:12px;border:1px sol
 </div>
 <div class="actions">
 <button id="continue" class="primary" type="submit">ثبت رزرو بدون سفارش</button>
-<button id="back" type="button" class="hidden">بازگشت</button>
+
 </div>
 <div id="message" role="status" aria-live="polite"></div>
 </form>
@@ -77,6 +77,7 @@ const API="https://lwupavsbgymdzxfgkpgk.supabase.co/functions/v1/moonbmoon-publi
 const $=id=>document.getElementById(id);
 let mode="reservation",requestSeq=0;
 const money=v=>Number(v||0).toLocaleString("fa-IR")+" تومان";
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tehranNow=()=>{
  const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
  return {date:p.year+"-"+p.month+"-"+p.day,hour:Number(p.hour),minute:Number(p.minute)};
@@ -122,7 +123,7 @@ async function refreshTables(){
    $("table").innerHTML='<option value="">میز آزاد مناسب موجود نیست</option><option value="manager_review">ثبت درخواست برای بررسی مدیر</option>';
    $("availabilityMessage").textContent="میز آزاد مناسب پیدا نشد؛ می‌توانید درخواست را برای پیشنهاد میز جایگزین به مدیر بفرستید.";
   }else{
-   $("table").innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+t.id+'" data-deposit="'+Number(t.deposit_toman||0)+'">'+t.table_code+' · ظرفیت '+t.capacity+' نفر · بیعانه '+money(t.deposit_toman)+'</option>').join("");
+   $("table").innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'" data-deposit="'+Number(t.deposit_toman||0)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+money(t.deposit_toman)+'</option>').join("");
    $("availabilityMessage").textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
   }
   $("table").disabled=false;
