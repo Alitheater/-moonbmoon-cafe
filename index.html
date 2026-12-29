@@ -31,7 +31,7 @@ const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const configs={
- reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,deposit_toman,status,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","ثبت"],actions:true},
+ reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,deposit_toman,status,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","ثبت"],actions:true},
  orders:{table:"orders",select:"id,order_type,status,total_toman,requested_for,reservation_id,request_key,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","زمان تحویل/آماده‌سازی","ثبت"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
