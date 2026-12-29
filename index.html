@@ -20,9 +20,9 @@
 <section id="app" class="hidden">
 <div class="top"><div><h2 style="margin:0">داشبورد</h2><small id="userLabel" class="muted"></small></div><a href="/m/menu" target="_blank" rel="noopener" class="btn btn2" style="text-decoration:none">مشاهده منوی مشتری</a><button id="logout" class="btn btn2">خروج</button></div>
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
-<nav class="nav"><button class="tab active" data-tab="reservations">رزروها</button><button class="tab" data-tab="orders">سفارش‌ها</button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab" data-tab="payments">پرداخت‌ها و فیش‌ها</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
+<nav class="nav"><button class="tab active" data-tab="reservations">رزروها</button><button class="tab" data-tab="orders">سفارش‌ها</button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">رزرو میز</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab" data-tab="payments">پرداخت‌ها و فیش‌ها</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">رزروهای اخیر</h3><div class="section-actions"><button id="addProductToggle" class="btn hidden">افزودن محصول</button><button id="refresh" class="btn btn2">به‌روزرسانی</button></div></div><div id="productFormHost"></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
-<p class="hint">مدیریت رزروها، سفارش‌های وب، محصولات، میزها و بررسی پرداخت‌ها از این پنل انجام می‌شود. اتصال اینستاگرام در مرحله بعد به همین سامانه افزوده خواهد شد.</p>
+<p class="hint">مدیریت رزروها، سفارش‌های وب، محصولات، بخش رزرو میز و بررسی پرداخت‌ها از این پنل انجام می‌شود. اتصال اینستاگرام در مرحله بعد به همین سامانه افزوده خواهد شد.</p>
 </section></main>
 <script>
 function bootSupabase(){
@@ -38,7 +38,7 @@ const configs={
  customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]},
  payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح مدیر","زمان ثبت"],actions:true}
 };
-const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
+const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت رزرو میز",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";
 let tab="reservations";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let currentRole="";
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
