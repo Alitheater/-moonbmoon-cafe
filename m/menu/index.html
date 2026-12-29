@@ -401,7 +401,7 @@ function appendCancellationControl(info,key){
         if(answer.decision==="auto_cancelled_no_penalty")$("followupResult").textContent=answer.refund_deadline_at?"رزرو و سفارش بدون جریمه لغو شدند. مبلغ پرداخت‌شده باید حداکثر تا ۲۴ ساعت آینده عودت شود.":"رزرو و سفارش بدون جریمه لغو شدند؛ پرداخت تأییدشده‌ای برای عودت وجود نداشت.";else $("followupResult").textContent="درخواست لغو برای مدیر ارسال شد. تا زمان تصمیم مدیر، رزرو و سفارش همچنان فعال هستند.";
         await checkRequestStatus(true);
       }catch(err){
-        const messages={RESERVATION_IN_USE:"حساب میز باز است؛ برای درخواست لغو ابتدا باید مدیر حساب میز را تعیین تکلیف کند.",PAYMENT_REVIEW_REQUIRED:"فیش پرداخت هنوز بررسی نشده است؛ ابتدا باید مدیر پرداخت را بررسی کند.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل درخواست لغو نیست.",CANCELLATION_ALREADY_APPROVED:"لغو این رزرو قبلاً تأیید شده است."};
+        const messages={RESERVATION_IN_USE:"حساب میز باز است؛ برای درخواست لغو ابتدا باید مدیر حساب میز را تعیین تکلیف کند.",PAYMENT_REVIEW_REQUIRED:"فیش پرداخت هنوز بررسی نشده است؛ ابتدا باید مدیر پرداخت را بررسی کند.",CANCELLATION_WINDOW_CLOSED:"مهلت ۳۰ دقیقه‌ای لغو رزرو همراه سفارش به پایان رسیده است.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل درخواست لغو نیست.",CANCELLATION_ALREADY_APPROVED:"لغو این رزرو قبلاً تأیید شده است."};
         $("followupResult").textContent=messages[err.message]||"ارسال درخواست لغو انجام نشد: "+err.message;
         btn.disabled=false;btn.textContent="درخواست لغو رزرو و سفارش";
       }
@@ -421,7 +421,7 @@ function appendCancellationControl(info,key){
           :"رزرو لغو شد. چون پرداخت تأییدشده‌ای ثبت نشده بود، عودت بیعانه‌ای در انتظار نیست.";
         await checkRequestStatus(true);
       }catch(err){
-        const messages={CANCELLATION_WINDOW_CLOSED:"مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.",RESERVATION_HAS_ORDER:"برای رزرو همراه سفارش، فقط امکان ثبت درخواست لغو با بررسی مدیر وجود دارد.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل لغو نیست."};
+        const messages={CANCELLATION_WINDOW_CLOSED:"مهلت ۳۰ دقیقه‌ای لغو رزرو همراه سفارش به پایان رسیده است؛ امکان لغو مشتری وجود ندارد.",RESERVATION_HAS_ORDER:"برای رزرو همراه سفارش، فقط امکان ثبت درخواست لغو با بررسی مدیر وجود دارد.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل لغو نیست."};
         $("followupResult").textContent=messages[err.message]||"لغو رزرو انجام نشد: "+err.message;
         btn.disabled=false;btn.textContent="لغو رزرو";
       }
@@ -429,7 +429,7 @@ function appendCancellationControl(info,key){
   }else if(info.cancelled_at){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">این رزرو لغو شده است.</div>');
   }else if(info.reason==="CANCELLATION_WINDOW_CLOSED"){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.</div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو همراه سفارش به پایان رسیده است؛ امکان لغو مشتری وجود ندارد.</div>');
   }else if(info.reason==="RESERVATION_HAS_ORDER"){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">درخواست لغو رزرو همراه سفارش فقط با بررسی مدیر امکان‌پذیر است.</div>');
   }
