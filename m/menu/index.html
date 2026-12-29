@@ -358,7 +358,30 @@ $("checkoutForm").addEventListener("submit",async e=>{
 function appendCancellationControl(info,key){
   document.getElementById("reservationCancellationControl")?.remove();
   if(!info)return;
-  if(info.can_cancel){
+  if(info.has_linked_order && info.review_status==="pending"){
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">درخواست لغو رزرو و سفارش شما ثبت شده و در انتظار تصمیم نهایی مدیر است.</div>');
+  }else if(info.has_linked_order && info.review_status==="approved"){
+    const detail="لغو با تأیید مدیر انجام شده است. جریمه ۲۰٪: "+Number(info.penalty_toman||0).toLocaleString("fa-IR")+" تومان؛ مبلغ قابل عودت: "+Number(info.refund_amount_toman||0).toLocaleString("fa-IR")+" تومان.";
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">'+esc(detail)+' عودت حداکثر تا ۲۴ ساعت پس از تأیید مدیر انجام می‌شود.</div>');
+  }else if(info.can_request_cancellation){
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="requestReservationCancellation" class="add-btn" type="button">درخواست لغو رزرو و سفارش</button><div class="muted" style="margin-top:5px">لغو فقط با تأیید مدیر انجام می‌شود؛ در صورت تأیید، ۲۰٪ جریمه کسر و ۸۰٪ مبلغ پرداخت‌شده حداکثر تا ۲۴ ساعت عودت می‌شود.</div></div>');
+    $("requestReservationCancellation").onclick=async()=>{
+      const btn=$("requestReservationCancellation");
+      if(!confirm("درخواست لغو رزرو و سفارش برای بررسی مدیر ارسال شود؟ لغو فقط پس از تأیید مدیر نهایی خواهد شد."))return;
+      btn.disabled=true;btn.textContent="در حال ارسال درخواست…";
+      try{
+        const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"request_reservation_cancellation",request_key:key})});
+        const answer=await response.json().catch(()=>({}));
+        if(!response.ok||!answer.ok)throw new Error(answer.error||"CANCELLATION_REQUEST_FAILED");
+        $("followupResult").textContent="درخواست لغو برای مدیر ارسال شد. تا زمان تصمیم مدیر، رزرو و سفارش همچنان فعال هستند.";
+        await checkRequestStatus(true);
+      }catch(err){
+        const messages={RESERVATION_IN_USE:"حساب میز باز است؛ برای درخواست لغو ابتدا باید مدیر حساب میز را تعیین تکلیف کند.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل درخواست لغو نیست.",CANCELLATION_ALREADY_APPROVED:"لغو این رزرو قبلاً تأیید شده است."};
+        $("followupResult").textContent=messages[err.message]||"ارسال درخواست لغو انجام نشد: "+err.message;
+        btn.disabled=false;btn.textContent="درخواست لغو رزرو و سفارش";
+      }
+    };
+  }else if(info.can_cancel){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="cancelReservation" class="add-btn" type="button">لغو رزرو</button><div class="muted" style="margin-top:5px">مهلت لغو تا '+esc(new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(info.deadline_at)))+'</div></div>');
     $("cancelReservation").onclick=async()=>{
       const btn=$("cancelReservation");
@@ -373,7 +396,7 @@ function appendCancellationControl(info,key){
           :"رزرو لغو شد. چون پرداخت تأییدشده‌ای ثبت نشده بود، عودت بیعانه‌ای در انتظار نیست.";
         await checkRequestStatus(true);
       }catch(err){
-        const messages={CANCELLATION_WINDOW_CLOSED:"مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.",RESERVATION_HAS_ORDER:"این رزرو به سفارش غذا متصل است و طبق قانون فعلی سفارش قابل لغو نیست.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل لغو نیست."};
+        const messages={CANCELLATION_WINDOW_CLOSED:"مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.",RESERVATION_HAS_ORDER:"برای رزرو همراه سفارش، فقط امکان ثبت درخواست لغو با بررسی مدیر وجود دارد.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل لغو نیست."};
         $("followupResult").textContent=messages[err.message]||"لغو رزرو انجام نشد: "+err.message;
         btn.disabled=false;btn.textContent="لغو رزرو";
       }
@@ -383,7 +406,7 @@ function appendCancellationControl(info,key){
   }else if(info.reason==="CANCELLATION_WINDOW_CLOSED"){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.</div>');
   }else if(info.reason==="RESERVATION_HAS_ORDER"){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">این رزرو همراه سفارش غذا ثبت شده و سفارش قابل لغو نیست.</div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">درخواست لغو رزرو همراه سفارش فقط با بررسی مدیر امکان‌پذیر است.</div>');
   }
 }
 async function checkRequestStatus(silent=false){
