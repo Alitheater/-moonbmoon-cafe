@@ -81,7 +81,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
     <div class="checkout-form">
      <label>تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
      <label>ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
-     <label id="addressField" class="wide hidden">نشانی کامل تحویل<textarea name="delivery_address" maxlength="1000"></textarea></label>
+     <label id="addressField" class="wide hidden">نشانی کامل تحویل<textarea name="delivery_address" maxlength="1000"></textarea><button id="getDeliveryLocation" class="cat" type="button" style="margin-top:8px">ثبت موقعیت تحویل با GPS</button><small id="deliveryLocationStatus" class="muted">برای بررسی محدوده ارسال، موقعیت مکانی را ثبت کنید.</small></label>
     </div>
    </div>
    <div id="reservationFields" class="wide hidden">
@@ -108,6 +108,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
+let deliveryCoords=null;
 function tehranParts(){
  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
@@ -178,6 +179,20 @@ function syncRequestFields(){
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
 $("requestType").addEventListener("change",syncRequestFields);
+
+$("getDeliveryLocation").addEventListener("click",()=>{
+ const status=$("deliveryLocationStatus");
+ if(!navigator.geolocation){status.textContent="مرورگر شما GPS را پشتیبانی نمی‌کند.";return}
+ status.textContent="در حال دریافت موقعیت…";
+ navigator.geolocation.getCurrentPosition(pos=>{
+  deliveryCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};
+  status.textContent="موقعیت ثبت شد؛ هنگام ثبت سفارش محدوده ۵ کیلومتری بررسی می‌شود.";
+ },err=>{
+  deliveryCoords=null;
+  status.textContent=err.code===1?"دسترسی به موقعیت مکانی رد شد. از تنظیمات مرورگر اجازه بدهید.":"دریافت موقعیت ممکن نشد؛ GPS و مجوز مکان را بررسی کنید.";
+ },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+});
+
 $("checkoutForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const form=e.currentTarget,fd=new FormData(form),type=fd.get("request_type");
@@ -185,6 +200,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
  const hasOrder=type!=="reservation",hasReservation=type==="reservation"||type==="table_preorder";
  if(hasOrder&&!items.length){$("checkoutMessage").textContent="برای ثبت سفارش، ابتدا محصولی به سبد اضافه کنید.";return}
  if(type==="delivery"&&!String(fd.get("delivery_address")||"").trim()){$("checkoutMessage").textContent="نشانی تحویل را وارد کنید.";return}
+ if(type==="delivery"&&!deliveryCoords){$("checkoutMessage").textContent="برای بررسی محدوده ارسال، ابتدا موقعیت تحویل را با GPS ثبت کنید.";return}
  const payload={
   request_key:crypto.randomUUID(),
   source:"web",
@@ -196,6 +212,8 @@ $("checkoutForm").addEventListener("submit",async e=>{
   requested_date:String(fd.get("order_date")),
   requested_time:String(fd.get("order_time")),
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
+  delivery_lat:type==="delivery"?deliveryCoords.lat:null,
+  delivery_long:type==="delivery"?deliveryCoords.lon:null,
   final_note:String(fd.get("final_note")||"").trim()
  };
  if(hasReservation)payload.reservation={
@@ -216,6 +234,9 @@ $("checkoutForm").addEventListener("submit",async e=>{
  }catch(err){
   const messages={
    DELIVERY_FEES_NOT_CONFIGURED:"هزینه ارسال و بسته‌بندی هنوز در پنل مدیریت تنظیم نشده است. لطفاً فعلاً روش بیرون‌بر را انتخاب کنید.",
+   DELIVERY_ZONE_NOT_CONFIGURED:"موقعیت مرکز کافه هنوز توسط مدیر تنظیم نشده است؛ سفارش با پیک فعلاً فعال نیست.",
+   DELIVERY_OUTSIDE_RADIUS:"نشانی تحویل خارج از محدوده ارسال کافه است.",
+   DELIVERY_LOCATION_REQUIRED:"برای سفارش با پیک، موقعیت مکانی تحویل الزامی است.",
    RATE_LIMITED:"تعداد درخواست‌ها زیاد است. چند دقیقه دیگر دوباره تلاش کنید.",
    PRODUCT_UNAVAILABLE:"یکی از محصولات انتخابی ناموجود شده است. منو را تازه‌سازی کنید.",
    ORDER_OUTSIDE_HOURS:"این زمان خارج از ساعت سفارش‌گیری کافه است.",
