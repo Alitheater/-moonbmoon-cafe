@@ -82,18 +82,18 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
    <label class="wide">نوع درخواست<select name="request_type" id="requestType"><option value="pickup">تحویل حضوری (بیرون‌بر)</option><option value="delivery">ارسال با پیک</option><option value="reservation">فقط رزرو میز</option><option value="table_preorder">رزرو میز همراه سفارش غذا</option></select></label>
    <div id="orderFields" class="wide">
     <div class="checkout-form">
-     <label id="orderDateField">تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
+     <label id="orderDateField">تاریخ دریافت (شمسی)<input name="order_date" id="orderDate" type="text" inputmode="numeric" autocomplete="off" placeholder="۱۴۰۵/۱۰/۰۸" required></label>
      <label id="orderTimeField">ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
      <div id="addressField" class="wide hidden">نشانی دقیق محل تحویل (الزامی)<textarea name="delivery_address" id="deliveryAddress" maxlength="1000" placeholder="شهر، خیابان، کوچه، پلاک، واحد، طبقه و نشانه دقیق"></textarea><div class="row" style="margin-top:8px"><button id="getDeliveryLocation" class="cat" type="button">ثبت موقعیت فعلی با GPS</button><button id="showDeliveryMap" class="cat" type="button">انتخاب محل دیگر روی نقشه</button></div><div id="deliveryMap" class="delivery-map hidden" aria-label="نقشه انتخاب محل تحویل"></div><div class="delivery-map-note">برای تحویل به شخص دیگر، نقطه محل گیرنده را روی نقشه لمس کنید یا نشانگر را جابه‌جا کنید؛ سپس نشانی همان محل را بنویسید.</div><small id="deliveryLocationStatus" class="muted">می‌توانید GPS را بزنید یا نقطه مقصد را روی نقشه انتخاب کنید.</small><label class="location-confirm"><input id="confirmDeliveryLocation" type="checkbox"><span>نشانی نوشته‌شده و نقطه انتخاب‌شده روی نقشه را بررسی کردم و تأیید می‌کنم محل دقیق تحویل همین است.</span></label></div>
     </div>
    </div>
    <div id="reservationFields" class="wide hidden">
     <div class="checkout-form">
-     <label>تاریخ رزرو<input name="reserve_date" id="reserveDate" type="date"></label>
+     <label>تاریخ رزرو (شمسی)<input name="reserve_date" id="reserveDate" type="text" inputmode="numeric" autocomplete="off" placeholder="۱۴۰۵/۱۰/۰۸"></label>
      <label>ساعت رزرو<input name="reserve_time" id="reserveTime" type="time" step="1800"></label>
      <label>تعداد نفرات<input name="party_size" id="reservationParty" type="number" min="1" max="30" value="2"></label>
      <label>بخش یا اتاق موردنظر<select name="requested_area" id="reservationArea"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">اتاق VIP (۸ تا ۹ نفر)</option></select></label>
-     <label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select name="table_id" id="reservationTable"><option value="">ابتدا تاریخ، ساعت و تعداد نفرات را انتخاب کنید</option></select><small id="tableAvailabilityMessage" class="muted">میزهای آزاد پس از بررسی زمان رزرو نمایش داده می‌شوند.</small></label>
+     <label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select name="table_id" id="reservationTable"><option value="">ابتدا تاریخ، ساعت و تعداد نفرات را انتخاب کنید</option></select><small id="tableAvailabilityMessage" class="muted">تاریخ، ساعت، نفرات و بخش را مشخص کنید؛ سپس بررسی میزها را بزنید.</small><button id="checkReservationTables" class="cat" type="button">بررسی میزهای آزاد</button></label>
     </div>
    </div>
    <label class="wide">توضیحات نهایی<textarea name="final_note" maxlength="1000" placeholder="توضیحات سفارش یا رزرو (اختیاری)"></textarea></label>
@@ -123,6 +123,28 @@ function tehranParts(){
  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
  return {date:p.year+"-"+p.month+"-"+p.day,hour:Number(p.hour),minute:Number(p.minute)};
+}
+const jalaliFormatter=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"});
+function toJalaliDate(iso){
+ const d=new Date(String(iso).slice(0,10)+"T12:00:00Z");
+ if(Number.isNaN(d.getTime()))return "";
+ const p=Object.fromEntries(jalaliFormatter.formatToParts(d).map(x=>[x.type,x.value]));
+ return p.year+"/"+p.month+"/"+p.day;
+}
+function toGregorianDate(value){
+ const normalized=String(value||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+ const m=normalized.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+ if(!m)return null;
+ const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);
+ if(jy<1300||jm<1||jm>12||jd<1||jd>31)return null;
+ const start=Date.UTC(jy+621,2,1);
+ for(let day=0;day<400;day++){
+  const d=new Date(start+day*86400000);
+  const p=Object.fromEntries(jalaliFormatter.formatToParts(d).map(x=>[x.type,x.value]));
+  if(Number(p.year)===jy&&Number(p.month)===jm&&Number(p.day)===jd)
+   return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
+ }
+ return null;
 }
 function nextSlot(kind){
  const now=tehranParts(),config=kind==="reservation"?publicHours.business_hours:publicHours.delivery_hours;
@@ -187,10 +209,10 @@ $("cartLines").addEventListener("click",e=>{
 function openCheckout(){
  $("checkoutModal").classList.add("open");deliveryCoords=null;deliveryMarker=null;if(deliveryMap){deliveryMap.remove();deliveryMap=null;}$("deliveryMap").classList.add("hidden");$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="برای ارسال با پیک، GPS را ثبت کنید یا محل تحویل را روی نقشه انتخاب کنید." ;updateCart();
  const orderSlot=nextSlot("order"),reservationSlot=nextSlot("reservation");
- $("orderDate").value=orderSlot.date;
- if(!sessionStorage.getItem("moonbmoon_reservation_draft")){$("reserveDate").value=reservationSlot.date;$("reserveTime").value=reservationSlot.time;}
+ $("orderDate").value=toJalaliDate(orderSlot.date);
+ if(!sessionStorage.getItem("moonbmoon_reservation_draft")){$("reserveDate").value=toJalaliDate(reservationSlot.date);$("reserveTime").value=reservationSlot.time;}
  $("orderTime").value=orderSlot.time;
- $("orderDate").min=tehranParts().date;$("reserveDate").min=tehranParts().date;
+ if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();
  $("checkoutMessage").textContent="";
 }
 function closeCheckout(){$("checkoutModal").classList.remove("open")}
@@ -199,10 +221,10 @@ $("checkoutModal").addEventListener("click",e=>{if(e.target===$("checkoutModal")
 let tableAvailabilityRequest=0;
 async function refreshReservationTables(){
  const select=$("reservationTable"),message=$("tableAvailabilityMessage");
- const date=$("reserveDate").value,time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
+ const date=toGregorianDate($("reserveDate").value),time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
  const request=++tableAvailabilityRequest;
  select.innerHTML='<option value="">در حال بررسی میزهای آزاد…</option>';select.disabled=true;
- if(!date||!time||!Number.isInteger(party)||party<1||party>30){message.textContent="تاریخ، ساعت و تعداد نفرات معتبر را وارد کنید.";return}
+ if(!date||!time||!Number.isInteger(party)||party<1||party>30){select.disabled=false;select.innerHTML='<option value="">ابتدا اطلاعات معتبر را وارد کنید</option>';message.textContent="تاریخ شمسی معتبر، ساعت و تعداد نفرات را وارد کنید؛ نمونه: ۱۴۰۵/۱۰/۰۸";return}
  try{
   const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:$("requestType").value==="reservation"?30:60})});
   const result=await response.json().catch(()=>({}));
@@ -218,6 +240,7 @@ async function refreshReservationTables(){
   message.textContent=({BUSINESS_CLOSED:"کافه در این تاریخ تعطیل است.",RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت رزرو است.",RESERVATION_SLOT_IN_PAST:"زمان انتخابی گذشته است."}[err.message]||"دریافت میزهای آزاد ممکن نشد؛ زمان را بررسی و دوباره تلاش کنید.");
  }finally{if(request===tableAvailabilityRequest&&select.options.length>1)select.disabled=false}
 }
+$("checkReservationTables").addEventListener("click",refreshReservationTables);
 function syncRequestFields(){
  const type=$("requestType").value;
  const hasOrder=type!=="reservation";
@@ -233,7 +256,7 @@ function syncRequestFields(){
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;if(deliveryMarker&&deliveryMap)deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و GPS یا نقطه نقشه محل تحویل را ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
+$("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;if(deliveryMarker&&deliveryMap)deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و GPS یا نقطه نقشه محل تحویل را ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=toJalaliDate(a.date);$("orderTime").value=a.time;$("reserveDate").value=toJalaliDate(b.date);$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
 ["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
 function updateDeliveryLocationStatus(){
@@ -308,7 +331,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
  };
  if(hasOrder)payload.order={
   order_type:type,
-  requested_date:type==="pickup"?null:type==="table_preorder"?String(fd.get("reserve_date")):String(fd.get("order_date")),
+  requested_date:type==="pickup"?null:type==="table_preorder"?toGregorianDate(String(fd.get("reserve_date"))):toGregorianDate(String(fd.get("order_date"))),
   requested_time:type==="pickup"?null:type==="table_preorder"?String(fd.get("reserve_time")):String(fd.get("order_time")),
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
   delivery_lat:type==="delivery"?deliveryCoords.lat:null,
@@ -318,7 +341,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
  };
  if(hasReservation)payload.reservation={
   table_id:String(fd.get("table_id")||"")==="manager_review"?null:String(fd.get("table_id")||""),
-  requested_date:String(fd.get("reserve_date")),
+  requested_date:toGregorianDate(String(fd.get("reserve_date"))),
   requested_time:String(fd.get("reserve_time")),
   party_size:Number(fd.get("party_size")),
   requested_area:String(fd.get("requested_area")),
@@ -512,9 +535,9 @@ if(draftRaw){
   $("requestType").value="table_preorder";syncRequestFields();
   document.querySelector('[name="full_name"]').value=draft.full_name||"";
   document.querySelector('[name="phone"]').value=draft.phone||"";
-  $("reserveDate").value=draft.requested_date||"";
+  $("reserveDate").value=toJalaliDate(draft.requested_date||"");
   $("reserveTime").value=draft.requested_time||"";
-  $("orderDate").value=draft.requested_date||"";
+  $("orderDate").value=toJalaliDate(draft.requested_date||"");
   $("orderTime").value=draft.requested_time||"";
   $("reservationParty").value=String(draft.party_size||2);
   $("reservationArea").value=draft.requested_area||"indoor";
