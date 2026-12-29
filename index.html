@@ -20,7 +20,7 @@
 <section id="app" class="hidden">
 <div class="top"><div><h2 style="margin:0">داشبورد</h2><small id="userLabel" class="muted"></small></div><a href="/m/menu" target="_blank" rel="noopener" class="btn btn2" style="text-decoration:none">مشاهده منوی مشتری</a><button id="logout" class="btn btn2">خروج</button></div>
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
-<nav class="nav"><button class="tab active" data-tab="reservations">رزروها</button><button class="tab" data-tab="orders">سفارش‌ها</button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
+<nav class="nav"><button class="tab active" data-tab="reservations">رزروها</button><button class="tab" data-tab="orders">سفارش‌ها</button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab" data-tab="payments">پرداخت‌ها و فیش‌ها</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">رزروهای اخیر</h3><div class="section-actions"><button id="addProductToggle" class="btn hidden">افزودن محصول</button><button id="refresh" class="btn btn2">به‌روزرسانی</button></div></div><div id="productFormHost"></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
 <p class="hint">مدیریت وضعیت رزرو، سفارش، موجودی محصولات و وضعیت میزها از این پنل انجام می‌شود. اتصال پیام‌رسان و گردش کامل سفارش مشتری در مرحله بعد تکمیل می‌شود.</p>
 </section></main>
@@ -31,15 +31,16 @@ const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const configs={
- reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,status,created_at",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت","ثبت"],actions:true},
- orders:{table:"orders",select:"id,order_type,status,total_toman,requested_for,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","زمان تحویل/آماده‌سازی","ثبت"],actions:true},
+ reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,deposit_toman,status,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","ثبت"],actions:true},
+ orders:{table:"orders",select:"id,order_type,status,total_toman,requested_for,reservation_id,request_key,created_at",heads:["نوع","وضعیت","مبلغ (تومان)","زمان تحویل/آماده‌سازی","ثبت"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
- customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]}
+ customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]},
+ payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح","ثبت"],actions:true}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
-titles.settings="تنظیمات سفارش و ارسال";
-let tab="reservations";let categoryOptions=[];let currentRole="";let currentRole="";
+titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";
+let tab="reservations";let categoryOptions=[];let currentRole="";
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -65,7 +66,7 @@ async function loadSettings(){
  if(error){$("dataArea").innerHTML='<div class="empty">دریافت تنظیمات ناموفق بود: '+esc(error.message)+'</div>';return}
  const values=Object.fromEntries((data||[]).map(x=>[x.setting_key,x.setting_value]));
  const val=k=>{const x=values[k];return x===undefined||x===null?"":String(typeof x==="object"?(x.value??""):x)};
- $("dataArea").innerHTML='<div class="hint">این مقادیر فقط توسط مدیر اصلی قابل ذخیره هستند. تا زمانی که هزینه ارسال و بسته‌بندی ثبت نشوند، سفارش پیک پذیرفته نمی‌شود.</div><form id="cafeSettingsForm" class="product-form"><label>هزینه ارسال (تومان)<input class="field" name="delivery_fee_toman" type="number" min="0" step="1000" required value="'+esc(val("delivery_fee_toman"))+'"></label><label>هزینه بسته‌بندی (تومان)<input class="field" name="packaging_fee_toman" type="number" min="0" step="1000" required value="'+esc(val("packaging_fee_toman"))+'"></label><label>حداقل مبلغ سفارش (تومان)<input class="field" name="minimum_order_toman" type="number" min="0" step="1000" required value="'+esc(val("minimum_order_toman"))+'"></label><div class="wide"><button class="btn" type="submit">ذخیره تنظیمات</button><span id="settingsMessage" class="hint" style="margin-right:10px"></span></div></form>';
+ $("dataArea").innerHTML='<div class="hint">این مقادیر فقط توسط مدیر اصلی قابل ذخیره هستند. تا زمانی که هزینه ارسال و بسته‌بندی ثبت نشوند، سفارش پیک پذیرفته نمی‌شود.</div><form id="cafeSettingsForm" class="product-form"><label>هزینه ارسال (تومان)<input class="field" name="delivery_fee_toman" type="number" min="0" step="1000" required placeholder="مثلاً ۵۰٬۰۰۰" value="'+esc(val("delivery_fee_toman"))+'"></label><label>هزینه بسته‌بندی (تومان)<input class="field" name="packaging_fee_toman" type="number" min="0" step="1000" required placeholder="مثلاً ۱۰٬۰۰۰" value="'+esc(val("packaging_fee_toman"))+'"></label><label>حداقل مبلغ سفارش (تومان)<input class="field" name="minimum_order_toman" type="number" min="0" step="1000" required placeholder="مثلاً ۲۰۰٬۰۰۰" value="'+esc(val("minimum_order_toman"))+'"></label><div class="wide"><button class="btn" type="submit">ذخیره تنظیمات</button><span id="settingsMessage" class="hint" style="margin-right:10px"></span></div></form>';
  $("cafeSettingsForm").onsubmit=async ev=>{
   ev.preventDefault();const fd=new FormData(ev.currentTarget);
   const keys=["delivery_fee_toman","packaging_fee_toman","minimum_order_toman"];
@@ -81,18 +82,24 @@ async function loadSettings(){
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}}
 async function load(){
  if(tab==="settings"){await loadSettings();return;}
- const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("addProductToggle").classList.toggle("hidden",tab!=="products");if(tab!=="products"){$("productFormHost").dataset.open="0";$("productFormHost").innerHTML="";}$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';if(tab==="products"){const cats=await db.from("menu_categories").select("id,name").eq("is_active",true).order("sort_order");if(cats.error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت دسته‌بندی‌ها: '+esc(cats.error.message)+'</div>';return}categoryOptions=cats.data||[];renderProductForm()}const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(100);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+(tab==="products" ? '<td><input class="field product-name" data-id="'+esc(o.id)+'" value="'+esc(o.name)+'" style="min-width:170px;margin:0;padding:7px"></td><td><select class="field product-category" data-id="'+esc(o.id)+'" style="min-width:170px;margin:0;padding:7px;direction:rtl;text-align:right">'+categoryOptions.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===o.category_id?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select></td><td><input class="field product-price" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.price_toman)+'" style="min-width:120px;margin:0;padding:7px"></td><td>'+esc(fmt(o.stock_status))+'</td><td><input class="field product-prep" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.prep_minutes??"")+'" style="min-width:85px;margin:0;padding:7px"></td><td><input class="field product-description" data-id="'+esc(o.id)+'" maxlength="500" value="'+esc(o.description??"")+'" style="min-width:190px;margin:0;padding:7px"></td><td><input class="field product-ingredients" data-id="'+esc(o.id)+'" maxlength="1000" value="'+esc(o.ingredients??"")+'" style="min-width:190px;margin:0;padding:7px"></td><td class="image-cell">'+(o.image_path?'<img class="image-thumb" src="'+esc(o.image_path)+'" alt="تصویر محصول">':'<span class="muted">بدون تصویر</span>')+'<input class="field image-upload" type="file" accept="image/jpeg,image/png,image/webp" data-id="'+esc(o.id)+'" aria-label="بارگذاری یا تغییر تصویر محصول"></td>' : c.select.split(",").filter(k=>k!=="id").map(k=>'<td>'+esc(formatCell(k,o[k]))+'</td>').join(""))+(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
+ const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("addProductToggle").classList.toggle("hidden",tab!=="products");if(tab!=="products"){$("productFormHost").dataset.open="0";$("productFormHost").innerHTML="";}$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';if(tab==="products"){const cats=await db.from("menu_categories").select("id,name").eq("is_active",true).order("sort_order");if(cats.error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت دسته‌بندی‌ها: '+esc(cats.error.message)+'</div>';return}categoryOptions=cats.data||[];renderProductForm()}const {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(100);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}if(!data?.length){$("dataArea").innerHTML='<div class="empty">هنوز داده‌ای ثبت نشده است.</div>';return}$("dataArea").innerHTML='<table><thead><tr>'+c.heads.map(x=>'<th>'+x+'</th>').join("")+(c.actions?'<th>عملیات</th>':'')+'</tr></thead><tbody>'+data.map(o=>'<tr>'+(tab==="products" ? '<td><input class="field product-name" data-id="'+esc(o.id)+'" value="'+esc(o.name)+'" style="min-width:170px;margin:0;padding:7px"></td><td><select class="field product-category" data-id="'+esc(o.id)+'" style="min-width:170px;margin:0;padding:7px;direction:rtl;text-align:right">'+categoryOptions.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===o.category_id?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select></td><td><input class="field product-price" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.price_toman)+'" style="min-width:120px;margin:0;padding:7px"></td><td>'+esc(fmt(o.stock_status))+'</td><td><input class="field product-prep" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.prep_minutes??"")+'" style="min-width:85px;margin:0;padding:7px"></td><td><input class="field product-description" data-id="'+esc(o.id)+'" maxlength="500" value="'+esc(o.description??"")+'" style="min-width:190px;margin:0;padding:7px"></td><td><input class="field product-ingredients" data-id="'+esc(o.id)+'" maxlength="1000" value="'+esc(o.ingredients??"")+'" style="min-width:190px;margin:0;padding:7px"></td><td class="image-cell">'+(o.image_path?'<img class="image-thumb" src="'+esc(o.image_path)+'" alt="تصویر محصول">':'<span class="muted">بدون تصویر</span>')+'<input class="field image-upload" type="file" accept="image/jpeg,image/png,image/webp" data-id="'+esc(o.id)+'" aria-label="بارگذاری یا تغییر تصویر محصول"></td>' : c.select.split(",").filter(k=>!["id","request_key","linked_order_id","reservation_id","receipt_path"].includes(k)).map(k=>'<td>'+esc(formatCell(k,o[k]))+'</td>').join(""))+(c.actions?'<td>'+actionControl(tab,o)+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
 
 function actionControl(kind,o){
  const maps={
- reservations:[["pending","در انتظار"],["urgent_review","بررسی فوری"],["approved","تأیید"],["rejected","رد"],["cancelled","لغو"],["completed","انجام‌شده"],["no_show","عدم مراجعه"]],
- orders:[["pending","در انتظار"],["accepted","پذیرفته"],["preparing","در حال آماده‌سازی"],["ready","آماده"],["completed","تحویل‌شده"],["rejected","رد"]],
+ reservations:[["pending","در انتظار بررسی"],["urgent_review","بررسی فوری"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده"],["approved","تأیید نهایی"],["rejected","رد"],["cancelled","لغو"],["completed","انجام‌شده"],["no_show","عدم مراجعه"]],
+ orders:[["pending","در انتظار بررسی"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده"],["accepted","تأیید نهایی پرداخت"],["preparing","در حال آماده‌سازی"],["ready","آماده"],["completed","تحویل‌شده"],["rejected","رد"]],
  products:[["available","موجود"],["out_of_stock","ناموجود"],["hidden","مخفی"]],
- tables:[["free","آزاد"],["reserved","رزروشده"],["occupied","اشغال"],["extension_requested","درخواست تمدید"],["blocked","مسدود"],["cleaning","در حال نظافت"]]
+ tables:[["free","آزاد"],["reserved","رزروشده"],["occupied","اشغال"],["extension_requested","درخواست تمدید"],["blocked","مسدود"],["cleaning","در حال نظافت"]],
+ payments:[["approved","تأیید نهایی فیش"],["rejected","رد فیش"]]
  };
  if(kind==="products") return '<select class="field action-select" data-kind="products" data-id="'+esc(o.id)+'" style="min-width:125px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.products.map(x=>'<option value="'+x[0]+'" '+(x[0]===o.stock_status?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn product-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ذخیره محصول</button>';
+ if(kind==="payments"){
+  if(o.status!=="submitted")return '<span class="muted">'+esc(({awaiting_receipt:"منتظر ارسال فیش مشتری",approved:"پرداخت تأیید نهایی شده",rejected:"فیش رد شده",refunded:"مسترد شده"}[o.status]||o.status))+'</span>';
+  return '<button class="btn receipt-view" data-path="'+esc(o.receipt_path||"")+'" style="margin-bottom:6px">مشاهده فیش</button><select class="field action-select" data-kind="payments" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.payments.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="payments" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت بررسی</button>';
+ }
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
- return '<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
+ const depositInput=kind==="reservations" ? '<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه را پیش از تأیید اولیه تعیین کنید" style="width:115px;margin:4px 0;padding:7px">' : '';
+ return depositInput+'<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
 }
 async function uploadProductImage(file,productId){
  if(!file)return null;
@@ -116,10 +123,34 @@ $("dataArea").addEventListener("click",async ev=>{
   if(error){alert("ذخیره نشد: "+error.message);productButton.disabled=false;productButton.textContent="ذخیره محصول";return}
   productButton.textContent="ذخیره شد";await load();await stats();return;
  }
+ const receiptButton=ev.target.closest(".receipt-view");
+ if(receiptButton){
+  if(!receiptButton.dataset.path){alert("تصویر فیش ثبت نشده است.");return}
+  const {data,error}=await db.storage.from("payment-receipts").createSignedUrl(receiptButton.dataset.path,300);
+  if(error){alert("باز کردن فیش ممکن نشد: "+error.message);return}
+  window.open(data.signedUrl,"_blank","noopener");return;
+ }
  const b=ev.target.closest(".save-action");if(!b)return;
- const kind=b.dataset.kind,id=b.dataset.id,col=kind==="products"?"stock_status":"status";
+ const kind=b.dataset.kind,id=b.dataset.id;
  const sel=$("dataArea").querySelector('.action-select[data-kind="'+kind+'"][data-id="'+id+'"]');
  b.disabled=true;b.textContent="در حال ثبت…";
+ if(kind==="payments"){
+  const {data,error}=await db.rpc("manager_review_payment",{p_payment_id:id,p_decision:sel.value,p_note:null});
+  if(error||!data?.ok){alert("ثبت بررسی فیش انجام نشد: "+(error?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت بررسی";return}
+  await load();await stats();return;
+ }
+ if(sel.value==="initial_approve"){
+  const deposit=kind==="reservations"?Number($("dataArea").querySelector('.deposit-edit[data-id="'+id+'"]').value):null;
+  if(kind==="reservations"&&(!Number.isSafeInteger(deposit)||deposit<0)){alert("مبلغ بیعانه معتبر نیست.");b.disabled=false;b.textContent="ثبت تغییر";return}
+  const {data,error}=await db.rpc("manager_initial_approve",{p_kind:kind==="orders"?"order":"reservation",p_id:id,p_deposit_toman:deposit});
+  if(error||!data?.ok){alert("تأیید اولیه انجام نشد: "+(error?.message||data?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت تغییر";return}
+  alert("تأیید اولیه ثبت شد. مبلغ قابل پرداخت: "+Number(data.amount_toman).toLocaleString("fa-IR")+" تومان. اکنون مشتری باید فیش را ارسال کند.");
+  await load();await stats();return;
+ }
+ if((kind==="orders"&&sel.value==="accepted")||(kind==="reservations"&&sel.value==="approved")){
+  alert("تأیید نهایی فقط پس از ارسال و بررسی فیش از بخش «پرداخت‌ها و فیش‌ها» انجام می‌شود.");b.disabled=false;b.textContent="ثبت تغییر";return;
+ }
+ const col=kind==="products"?"stock_status":"status";
  const changes=kind==="products"?{stock_status:sel.value,is_active:sel.value!=="hidden"}:{[col]:sel.value};
  const {error}=await db.from(configs[kind].table).update(changes).eq("id",id);
  if(error){alert("ثبت نشد: "+error.message);b.disabled=false;b.textContent="ثبت تغییر";return}
