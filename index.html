@@ -178,7 +178,7 @@ $("dataArea").addEventListener("click",async ev=>{
   const id=tableAssignButton.dataset.id,tableId=$("dataArea").querySelector('.reservation-table[data-id="'+id+'"]').value||null;
   tableAssignButton.disabled=true;tableAssignButton.textContent="در حال ثبت…";
   const {data,error}=await db.rpc("manager_assign_reservation_table",{p_reservation_id:id,p_table_id:tableId});
-  if(error||!data?.ok){const messages={TABLE_TIME_CONFLICT:"این میز در همین بازه برای رزرو دیگری ثبت شده است.",TABLE_CAPACITY_OR_AREA_MISMATCH:"ظرفیت یا بخش میز با رزرو مطابقت ندارد.",TABLE_NOT_AVAILABLE:"این میز فعال یا قابل رزرو نیست.",RESERVATION_NOT_ASSIGNABLE:"برای این رزرو امکان تخصیص میز وجود ندارد."};alert(messages[error?.message]||"تخصیص میز انجام نشد: "+(error?.message||"خطای نامشخص"));tableAssignButton.disabled=false;tableAssignButton.textContent="ثبت میز رزرو";return}
+  if(error||!data?.ok){const messages={TABLE_TIME_CONFLICT:"این میز در همین بازه برای رزرو دیگری ثبت شده است.",TABLE_CAPACITY_OR_AREA_MISMATCH:"ظرفیت یا بخش میز با رزرو مطابقت ندارد.",TABLE_NOT_AVAILABLE:"این میز فعال یا قابل رزرو نیست.",RESERVATION_NOT_ASSIGNABLE:"برای این رزرو امکان تخصیص میز وجود ندارد.",TABLE_PROPOSAL_AWAITING_CUSTOMER:"ابتدا باید مشتری به پیشنهاد میز جایگزین پاسخ دهد."};alert(messages[error?.message]||"تخصیص میز انجام نشد: "+(error?.message||"خطای نامشخص"));tableAssignButton.disabled=false;tableAssignButton.textContent="ثبت میز رزرو";return}
   await load();return
  }
  const productButton=ev.target.closest(".product-save");
@@ -215,7 +215,7 @@ $("dataArea").addEventListener("click",async ev=>{
   const deposit=kind==="reservations"?Number($("dataArea").querySelector('.deposit-edit[data-id="'+id+'"]').value):null;
   if(kind==="reservations"&&(!Number.isSafeInteger(deposit)||deposit<0)){alert("مبلغ بیعانه معتبر نیست.");b.disabled=false;b.textContent="ثبت تغییر";return}
   const {data,error}=await db.rpc("manager_initial_approve",{p_kind:kind==="orders"?"order":"reservation",p_id:id,p_deposit_toman:deposit});
-  if(error||!data?.ok){const messages={RESERVATION_TABLE_REQUIRED:"پیش از تأیید رزرو، ابتدا یک میز مناسب به آن تخصیص دهید.",PAYMENT_AMOUNT_REQUIRED:"مبلغ قابل پرداخت باید بیشتر از صفر باشد.",INVALID_DEPOSIT:"مبلغ بیعانه معتبر نیست."};alert(messages[error?.message]||"تأیید اولیه انجام نشد: "+(error?.message||data?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت تغییر";return}
+  if(error||!data?.ok){const messages={RESERVATION_TABLE_REQUIRED:"پیش از تأیید رزرو، ابتدا یک میز مناسب به آن تخصیص دهید.",TABLE_PROPOSAL_AWAITING_CUSTOMER:"تا زمان پاسخ مشتری به پیشنهاد میز، تأیید اولیه امکان‌پذیر نیست.",TABLE_TIME_CONFLICT:"میز در این بازه دیگر آزاد نیست؛ دوباره بررسی کنید.",PAYMENT_AMOUNT_REQUIRED:"مبلغ قابل پرداخت باید بیشتر از صفر باشد.",INVALID_DEPOSIT:"مبلغ بیعانه معتبر نیست."};alert(messages[error?.message]||"تأیید اولیه انجام نشد: "+(error?.message||data?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت تغییر";return}
   alert("تأیید اولیه ثبت شد. مبلغ قابل پرداخت: "+Number(data.amount_toman).toLocaleString("fa-IR")+" تومان. اکنون مشتری باید فیش را ارسال کند.");
   await load();await stats();return;
  }
