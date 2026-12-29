@@ -31,7 +31,7 @@ const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const configs={
- reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,deposit_toman,status,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","ثبت"],actions:true},
+ reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,deposit_toman,status,customer_note,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","یادداشت مشتری","ثبت"],actions:true},
  orders:{table:"orders",select:"id,order_type,status,total_toman,requested_for,reservation_id,request_key,created_at,final_note,delivery_address,source",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
@@ -46,6 +46,7 @@ const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(
 function formatCell(key,value){
  if(value==null||value==="")return "—";
  if(key==="payment_type")return value==="deposit"?"بیعانه رزرو":value==="order_payment"?"پرداخت سفارش":String(value);
+ if(key==="order_type")return ({delivery:"ارسال با پیک",pickup:"بیرون‌بر",table_preorder:"سفارش همراه رزرو میز"}[value]||String(value));
  if(key==="status")return ({pending:"در انتظار بررسی",urgent_review:"بررسی فوری",awaiting_payment:"منتظر واریز",payment_submitted:"فیش ارسال شده",approved:"تأیید نهایی",accepted:"تأیید پرداخت",preparing:"در حال آماده‌سازی",ready:"آماده",completed:"تکمیل شده",rejected:"رد شده",cancelled:"لغو شده",submitted:"فیش در انتظار بررسی",awaiting_receipt:"منتظر فیش",refunded:"مسترد شده"}[value]||String(value));
  if(key==="requested_date"){
   const d=new Date(String(value).slice(0,10)+"T12:00:00Z");
