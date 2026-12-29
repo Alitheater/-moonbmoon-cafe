@@ -76,12 +76,12 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
   <form id="checkoutForm" class="checkout-form">
    <label>نام و نام خانوادگی<input name="full_name" required maxlength="120" autocomplete="name"></label>
    <label>شماره تماس<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx"></label>
-   <label class="wide">نوع درخواست<select name="request_type" id="requestType"><option value="pickup">سفارش بیرون‌بر</option><option value="delivery">ارسال با پیک</option><option value="reservation">فقط رزرو میز</option><option value="table_preorder">رزرو میز همراه سفارش غذا</option></select></label>
+   <label class="wide">نوع درخواست<select name="request_type" id="requestType"><option value="pickup">تحویل حضوری (بیرون‌بر)</option><option value="delivery">ارسال با پیک</option><option value="reservation">فقط رزرو میز</option><option value="table_preorder">رزرو میز همراه سفارش غذا</option></select></label>
    <div id="orderFields" class="wide">
     <div class="checkout-form">
      <label id="orderDateField">تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
      <label id="orderTimeField">ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
-     <label id="addressField" class="wide hidden">نشانی کامل تحویل<textarea name="delivery_address" maxlength="1000"></textarea><button id="getDeliveryLocation" class="cat" type="button" style="margin-top:8px">ثبت موقعیت تحویل با GPS</button><small id="deliveryLocationStatus" class="muted">برای بررسی محدوده ارسال، موقعیت مکانی را ثبت کنید.</small></label>
+     <label id="addressField" class="wide hidden">نشانی کامل تحویل (الزامی)<textarea name="delivery_address" maxlength="1000" placeholder="خیابان، کوچه، پلاک، واحد و نشانی دقیق"></textarea><button id="getDeliveryLocation" class="cat" type="button" style="margin-top:8px">ثبت موقعیت دقیق تحویل با GPS (الزامی)</button><small id="deliveryLocationStatus" class="muted">ابتدا نشانی را وارد کنید، سپس موقعیت GPS محل تحویل را ثبت کنید.</small></label>
     </div>
    </div>
    <div id="reservationFields" class="wide hidden">
@@ -109,7 +109,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
-let deliveryCoords=null;
+let deliveryCoords=null,feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
 let publicHours={
  business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
  delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}},
@@ -155,10 +155,18 @@ function updateCart(){
  const entries=Object.entries(cart).filter(([id,x])=>x.quantity>0);
  const count=entries.reduce((s,[id,x])=>s+x.quantity,0);
  $("cartCount").textContent=money(count);
- // Keep checkout accessible even with an empty cart so customers can submit reservation-only requests.
- if(!entries.length){$("cartLines").innerHTML='<div class="muted">سبد خرید خالی است. برای رزرو میز، می‌توانید بدون انتخاب محصول ادامه دهید.</div>';return}
- let total=0;
- $("cartLines").innerHTML=entries.map(([id,x])=>{const line=x.price*x.quantity;total+=line;return '<div class="cart-line"><div>'+esc(x.name)+'<br><span class="muted">'+money(x.price)+' تومان</span></div><div class="qty-tools"><button type="button" data-qty="-1" data-id="'+esc(id)+'">−</button><b>'+money(x.quantity)+'</b><button type="button" data-qty="1" data-id="'+esc(id)+'">+</button></div></div>'}).join("")+'<div class="cart-total">جمع تقریبی: '+money(total)+' تومان</div>';
+ const type=$("requestType").value;
+ let subtotal=0;
+ const lines=entries.map(([id,x])=>{const line=x.price*x.quantity;subtotal+=line;return '<div class="cart-line"><div>'+esc(x.name)+'<br><span class="muted">'+money(x.price)+' تومان</span></div><div class="qty-tools"><button type="button" data-qty="-1" data-id="'+esc(id)+'">−</button><b>'+money(x.quantity)+'</b><button type="button" data-qty="1" data-id="'+esc(id)+'">+</button></div></div>'});
+ const takeaway=type==="pickup"||type==="delivery";
+ const packaging=takeaway?Number(feeSettings.packaging_fee_toman||0):0;
+ const delivery=type==="delivery"?Number(feeSettings.delivery_fee_toman||0):0;
+ const total=subtotal+packaging+delivery;
+ const minimum=Number(feeSettings.minimum_order_toman||0);
+ const feeRows=takeaway?'<div class="muted">هزینه بسته‌بندی: '+money(packaging)+' تومان</div>'+(type==="delivery"?'<div class="muted">هزینه ارسال با پیک: '+money(delivery)+' تومان</div>':""):"";
+ const minimumNote=takeaway&&subtotal<minimum?'<div class="muted">حداقل مبلغ محصولات سفارش: '+money(minimum)+' تومان</div>':"";
+ const orderTotal=takeaway?feeRows+minimumNote+'<div class="cart-total">جمع کل با هزینه‌ها: '+money(total)+' تومان</div>':(lines.length?'<div class="cart-total">جمع تقریبی: '+money(subtotal)+' تومان</div>':'');
+ $("cartLines").innerHTML=(lines.length?lines.join(""):'<div class="muted">سبد خرید خالی است. برای رزرو میز، می‌توانید بدون انتخاب محصول ادامه دهید.</div>')+orderTotal;
 }
 $("content").addEventListener("click",e=>{
  const b=e.target.closest("[data-add]");if(!b)return;
@@ -173,7 +181,7 @@ $("cartLines").addEventListener("click",e=>{
  cart[id].quantity+=Number(b.dataset.qty);if(cart[id].quantity<=0)delete cart[id];updateCart();
 });
 function openCheckout(){
- $("checkoutModal").classList.add("open");updateCart();
+ $("checkoutModal").classList.add("open");deliveryCoords=null;$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید." ;updateCart();
  const orderSlot=nextSlot("order"),reservationSlot=nextSlot("reservation");
  $("orderDate").value=orderSlot.date;$("reserveDate").value=reservationSlot.date;
  $("orderTime").value=orderSlot.time;$("reserveTime").value=reservationSlot.time;
@@ -219,7 +227,7 @@ function syncRequestFields(){
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",()=>{syncRequestFields();const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
+$("requestType").addEventListener("change",()=>{syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و موقعیت تحویل را با GPS ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
 ["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
 $("getDeliveryLocation").addEventListener("click",()=>{
@@ -273,12 +281,13 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"ثبت درخواست انجام نشد.");
-  cart={};updateCart();form.reset();syncRequestFields();closeCheckout();
+  cart={};deliveryCoords=null;updateCart();form.reset();syncRequestFields();$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید.";closeCheckout();
   const pickupTime=type==="pickup"&&result.requested_for?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(new Date(result.requested_for)):"";
   $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+(pickupTime?'<br>زمان آماده‌شدن سفارش: '+esc(pickupTime):"")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
  }catch(err){
   const messages={
-   DELIVERY_FEES_NOT_CONFIGURED:"هزینه ارسال و بسته‌بندی هنوز در پنل مدیریت تنظیم نشده است. لطفاً فعلاً روش بیرون‌بر را انتخاب کنید.",
+   PACKAGING_FEE_NOT_CONFIGURED:"هزینه بسته‌بندی در تنظیمات مدیر ثبت نشده است.",
+   DELIVERY_FEE_NOT_CONFIGURED:"هزینه ارسال با پیک در تنظیمات مدیر ثبت نشده است.",
    DELIVERY_ZONE_NOT_CONFIGURED:"موقعیت مرکز کافه هنوز توسط مدیر تنظیم نشده است؛ سفارش با پیک فعلاً فعال نیست.",
    DELIVERY_OUTSIDE_RADIUS:"نشانی تحویل خارج از محدوده ارسال کافه است.",
    DELIVERY_LOCATION_REQUIRED:"برای سفارش با پیک، موقعیت مکانی تحویل الزامی است.",
@@ -358,7 +367,7 @@ async function load(){
  $("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
  try{
   if(!db){const lib=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");db=lib.createClient(URL,KEY)}
-  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;publicHours.closed_dates=Array.isArray(hoursData.closed_dates)?hoursData.closed_dates:[];}}}catch(_){}
+  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;publicHours.closed_dates=Array.isArray(hoursData.closed_dates)?hoursData.closed_dates:[];feeSettings.delivery_fee_toman=Number(hoursData.delivery_fee_toman||0);feeSettings.packaging_fee_toman=Number(hoursData.packaging_fee_toman||0);feeSettings.minimum_order_toman=Number(hoursData.minimum_order_toman||0);updateCart();}}}catch(_){}
 
   const [cats,items]=await Promise.all([
    db.from("menu_categories").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
