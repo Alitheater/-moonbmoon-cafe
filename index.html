@@ -40,7 +40,7 @@ const configs={
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";
-let tab="reservations";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let currentRole="";
+let tab="reservations";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -107,6 +107,23 @@ async function loadSettings(){
 }
 
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}}
+
+function scheduleRealtimeRefresh(){
+ if(document.visibilityState!=="visible")return;
+ const active=document.activeElement;
+ if(active&&$("dataArea").contains(active)&&/^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)){realtimeQueued=true;return;}
+ clearTimeout(realtimeRefreshTimer);
+ realtimeRefreshTimer=setTimeout(async()=>{realtimeQueued=false;await Promise.all([stats(),load()]);},700);
+}
+function connectRealtime(){
+ if(realtimeChannel)db.removeChannel(realtimeChannel);
+ const tables=["reservations","orders","payments","table_sessions","table_session_charges","cafe_tables"];
+ let channel=db.channel("moonbmoon-admin-live");
+ for(const table of tables)channel=channel.on("postgres_changes",{event:"*",schema:"public",table},scheduleRealtimeRefresh);
+ realtimeChannel=channel.subscribe();
+}
+$("dataArea").addEventListener("focusout",()=>{if(realtimeQueued)setTimeout(scheduleRealtimeRefresh,300)},true);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")scheduleRealtimeRefresh()});
 function renderTableCells(o){
  const areas=[["indoor","سالن داخلی"],["outdoor_regular","فضای باز"],["outdoor_grill","تخت و کباب"],["vip","VIP"]];
  return '<td><input class="field table-code" data-id="'+esc(o.id)+'" value="'+esc(o.table_code)+'" maxlength="40" style="min-width:90px;margin:0;padding:7px"></td><td><select class="field table-area" data-id="'+esc(o.id)+'" style="min-width:120px;margin:0;padding:7px">'+areas.map(x=>'<option value="'+x[0]+'" '+(o.area===x[0]?'selected':'')+'>'+x[1]+'</option>').join("")+'</select></td><td><input class="field table-capacity" data-id="'+esc(o.id)+'" type="number" min="1" value="'+esc(o.capacity)+'" style="width:70px;margin:0;padding:7px"></td><td>'+esc(formatCell("status",o.status))+'</td><td><input class="field table-deposit" data-id="'+esc(o.id)+'" type="number" min="0" value="'+esc(o.deposit_toman)+'" style="width:100px;margin:0;padding:7px"></td>';
@@ -303,7 +320,7 @@ function renderProductForm(){
  $("cancelNewProduct").onclick=()=>{host.dataset.open="0";host.innerHTML=""};
 }
 $("addProductToggle").onclick=()=>{const host=$("productFormHost");host.dataset.open=host.dataset.open==="1"?"0":"1";if(tab==="tables")renderTableForm();else renderProductForm()};
-async function enter(user){const {data,error}=await db.from("staff_profiles").select("display_name,role,is_active").eq("user_id",user.id).maybeSingle();if(error||!data?.is_active){await db.auth.signOut();$("loginError").textContent="این حساب به‌عنوان کارمند فعال ثبت نشده است.";return} currentRole=data.role||"";$("settingsTab").classList.toggle("hidden",currentRole!=="owner"); $("login").classList.add("hidden");$("app").classList.remove("hidden");$("userLabel").textContent=(data.display_name||user.email)+" · "+(data.role==="owner"?"مدیر اصلی":"اپراتور");await stats();await load()}
+async function enter(user){const {data,error}=await db.from("staff_profiles").select("display_name,role,is_active").eq("user_id",user.id).maybeSingle();if(error||!data?.is_active){await db.auth.signOut();$("loginError").textContent="این حساب به‌عنوان کارمند فعال ثبت نشده است.";return} currentRole=data.role||"";$("settingsTab").classList.toggle("hidden",currentRole!=="owner"); $("login").classList.add("hidden");$("app").classList.remove("hidden");$("userLabel").textContent=(data.display_name||user.email)+" · "+(data.role==="owner"?"مدیر اصلی":"اپراتور");await stats();await load();connectRealtime()}
 $("loginBtn").onclick=async()=>{$("loginError").textContent="";const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginError").textContent="ورود ناموفق: "+error.message;return}await enter(data.user)};
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 document.querySelectorAll(".tab").forEach(b=>b.onclick=async()=>{if(b.dataset.tab==="settings"&&currentRole!=="owner")return;document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");tab=b.dataset.tab;await load()});
