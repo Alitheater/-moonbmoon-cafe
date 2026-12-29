@@ -356,9 +356,10 @@ $("checkoutForm").addEventListener("submit",async e=>{
 });
 
 function appendCancellationControl(info,key){
+  document.getElementById("reservationCancellationControl")?.remove();
   if(!info)return;
   if(info.can_cancel){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div style="margin-top:12px"><button id="cancelReservation" class="add-btn" type="button">لغو رزرو</button><div class="muted" style="margin-top:5px">مهلت لغو تا '+esc(new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(info.deadline_at)))+'</div></div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="cancelReservation" class="add-btn" type="button">لغو رزرو</button><div class="muted" style="margin-top:5px">مهلت لغو تا '+esc(new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(info.deadline_at)))+'</div></div>');
     $("cancelReservation").onclick=async()=>{
       const btn=$("cancelReservation");
       if(!confirm("آیا از لغو رزرو مطمئن هستید؟ این امکان فقط تا ۳۰ دقیقه پس از ثبت رزرو فعال است."))return;
@@ -378,11 +379,11 @@ function appendCancellationControl(info,key){
       }
     };
   }else if(info.cancelled_at){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">این رزرو لغو شده است.</div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">این رزرو لغو شده است.</div>');
   }else if(info.reason==="CANCELLATION_WINDOW_CLOSED"){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.</div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو به پایان رسیده است.</div>');
   }else if(info.reason==="RESERVATION_HAS_ORDER"){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div class="muted" style="margin-top:8px">این رزرو همراه سفارش غذا ثبت شده و سفارش قابل لغو نیست.</div>');
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">این رزرو همراه سفارش غذا ثبت شده و سفارش قابل لغو نیست.</div>');
   }
 }
 async function checkRequestStatus(silent=false){
