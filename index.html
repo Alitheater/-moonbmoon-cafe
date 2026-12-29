@@ -36,7 +36,7 @@ const configs={
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
  customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]},
- payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح","ثبت"],actions:true}
+ payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح مدیر","زمان ثبت"],actions:true}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";
@@ -98,7 +98,7 @@ function actionControl(kind,o){
  if(kind==="products") return '<select class="field action-select" data-kind="products" data-id="'+esc(o.id)+'" style="min-width:125px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.products.map(x=>'<option value="'+x[0]+'" '+(x[0]===o.stock_status?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn product-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ذخیره محصول</button>';
  if(kind==="payments"){
   if(o.status!=="submitted")return '<span class="muted">'+esc(({awaiting_receipt:"منتظر ارسال فیش مشتری",approved:"پرداخت تأیید نهایی شده",rejected:"فیش رد شده",refunded:"مسترد شده"}[o.status]||o.status))+'</span>';
-  return '<button class="btn receipt-view" data-path="'+esc(o.receipt_path||"")+'" style="margin-bottom:6px">مشاهده فیش</button><select class="field action-select" data-kind="payments" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right"><option value="" selected disabled>انتخاب تصمیم</option>'+maps.payments.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="payments" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت بررسی</button>';
+  return '<button class="btn receipt-view" data-path="'+esc(o.receipt_path||"")+'" style="margin-bottom:6px">مشاهده فیش</button><input class="field payment-note" data-id="'+esc(o.id)+'" maxlength="500" placeholder="دلیل رد فیش (در صورت نیاز)" style="margin:4px 0;padding:7px"><select class="field action-select" data-kind="payments" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right"><option value="" selected disabled>انتخاب تصمیم</option>'+maps.payments.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="payments" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت بررسی</button>';
  }
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
  const depositInput=kind==="reservations" ? '<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه را پیش از تأیید اولیه تعیین کنید" style="width:115px;margin:4px 0;padding:7px">' : '';
@@ -140,7 +140,8 @@ $("dataArea").addEventListener("click",async ev=>{
  b.disabled=true;b.textContent="در حال ثبت…";
  if(kind==="payments"){
   if(!sel.value){alert("ابتدا تصمیم تأیید یا رد را انتخاب کنید.");b.disabled=false;b.textContent="ثبت بررسی";return}
-  const {data,error}=await db.rpc("manager_review_payment",{p_payment_id:id,p_decision:sel.value,p_note:null});
+  const note=$("dataArea").querySelector('.payment-note[data-id="'+id+'"]')?.value?.trim()||null;
+  const {data,error}=await db.rpc("manager_review_payment",{p_payment_id:id,p_decision:sel.value,p_note:note});
   if(error||!data?.ok){alert("ثبت بررسی فیش انجام نشد: "+(error?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت بررسی";return}
   await load();await stats();return;
  }
