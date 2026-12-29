@@ -81,7 +81,7 @@ async function loadSettings(){
   for(const key of ["payment_bank_name","payment_account_holder","payment_card_number","payment_iban"]){rows.push({setting_key:key,setting_value:String(fd.get(key)||"").trim(),updated_by:userId,updated_at:now})}
   const timeKeys=["business_week_open","business_week_close","business_friday_open","business_friday_close","delivery_week_open","delivery_week_close","delivery_friday_open","delivery_friday_close"];
   const times=Object.fromEntries(timeKeys.map(k=>[k,String(fd.get(k)||"").trim()]));
-  const validTime=v=>/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v)||v==="24:00";
+  const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)||v==="24:00";
   if(timeKeys.some(k=>!validTime(times[k]))){$("settingsMessage").textContent="ساعت‌ها را با قالب HH:MM وارد کنید؛ برای پایان روز 24:00 مجاز است.";return}
   if(times.business_week_open>=times.business_week_close||times.business_friday_open>=times.business_friday_close||times.delivery_week_open>=times.delivery_week_close||times.delivery_friday_open>=times.delivery_friday_close){$("settingsMessage").textContent="ساعت پایان باید بعد از ساعت شروع باشد.";return}
   const radius=Number(fd.get("delivery_radius_km"));
