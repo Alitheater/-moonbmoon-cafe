@@ -55,7 +55,17 @@ function actionControl(kind,o){
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
  return '<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
 }
-async function uploadProductImage(file,productId){\n if(!file)return null;\n if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("فقط تصویر JPG، PNG یا WebP مجاز است.");\n if(file.size>5*1024*1024)throw new Error("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");\n const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[file.type];\n const path="products/"+productId+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;\n const {error}=await db.storage.from("menu-images").upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;\n return db.storage.from("menu-images").getPublicUrl(path).data.publicUrl;\n}\n$("dataArea").addEventListener("change",async ev=>{const input=ev.target.closest(".image-upload");if(!input||!input.files?.[0])return;const id=input.dataset.id,file=input.files[0];input.disabled=true;try{const url=await uploadProductImage(file,id);const {error}=await db.from("menu_products").update({image_path:url}).eq("id",id);if(error)throw error;await load();alert("تصویر محصول ذخیره شد.");}catch(err){alert("بارگذاری تصویر انجام نشد: "+(err.message||err));input.disabled=false;}});\n$("dataArea").addEventListener("click",async ev=>{
+async function uploadProductImage(file,productId){
+ if(!file)return null;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("فقط تصویر JPG، PNG یا WebP مجاز است.");
+ if(file.size>5*1024*1024)throw new Error("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");
+ const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[file.type];
+ const path="products/"+productId+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+ const {error}=await db.storage.from("menu-images").upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
+ return db.storage.from("menu-images").getPublicUrl(path).data.publicUrl;
+}
+$("dataArea").addEventListener("change",async ev=>{const input=ev.target.closest(".image-upload");if(!input||!input.files?.[0])return;const id=input.dataset.id,file=input.files[0];input.disabled=true;try{const url=await uploadProductImage(file,id);const {error}=await db.from("menu_products").update({image_path:url}).eq("id",id);if(error)throw error;await load();alert("تصویر محصول ذخیره شد.");}catch(err){alert("بارگذاری تصویر انجام نشد: "+(err.message||err));input.disabled=false;}});
+$("dataArea").addEventListener("click",async ev=>{
  const productButton=ev.target.closest(".product-save");
  if(productButton){
   const id=productButton.dataset.id;
