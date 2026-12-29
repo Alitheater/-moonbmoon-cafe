@@ -232,17 +232,24 @@ function syncRequestFields(){
 $("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و موقعیت تحویل را با GPS ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
 ["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
-$("getDeliveryLocation").addEventListener("click",()=>{
+$("getDeliveryLocation").addEventListener("click",async()=>{
  const status=$("deliveryLocationStatus");
- if(!navigator.geolocation){status.textContent="مرورگر شما GPS را پشتیبانی نمی‌کند.";return}
- status.textContent="در حال دریافت موقعیت…";
- navigator.geolocation.getCurrentPosition(pos=>{
+ deliveryCoords=null;
+ if(!window.isSecureContext){status.textContent="ثبت GPS فقط در نشانی امن HTTPS ممکن است. همین صفحه را با نشانی اصلی سایت باز کنید.";return}
+ if(!navigator.geolocation){status.textContent="قابلیت مکان‌یابی در این مرورگر در دسترس نیست؛ صفحه را در Chrome باز کنید و مجوز مکان را فعال کنید.";return}
+ status.textContent="در حال دریافت موقعیت دقیق… اگر پیام اجازه نمایش داده شد، گزینه «مجاز» را انتخاب کنید.";
+ const locate=options=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,options));
+ try{
+  let pos;
+  try{pos=await locate({enableHighAccuracy:true,timeout:20000,maximumAge:0});}
+  catch(first){if(first.code===1)throw first;status.textContent="موقعیت دقیق دریافت نشد؛ در حال تلاش دوباره با GPS معمولی…";pos=await locate({enableHighAccuracy:false,timeout:18000,maximumAge:30000});}
   deliveryCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};
-  status.textContent="موقعیت ثبت شد؛ هنگام ثبت سفارش محدوده ۵ کیلومتری بررسی می‌شود.";
- },err=>{
+  const mapUrl="https://www.google.com/maps?q="+encodeURIComponent(deliveryCoords.lat+","+deliveryCoords.lon);
+  status.innerHTML="موقعیت ثبت شد؛ محدوده ۵ کیلومتری هنگام ثبت سفارش بررسی می‌شود. <a href=\""+mapUrl+"\" target=\"_blank\" rel=\"noopener\">مشاهده موقعیت روی نقشه</a>";
+ }catch(err){
   deliveryCoords=null;
-  status.textContent=err.code===1?"دسترسی به موقعیت مکانی رد شد. از تنظیمات مرورگر اجازه بدهید.":"دریافت موقعیت ممکن نشد؛ GPS و مجوز مکان را بررسی کنید.";
- },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  status.textContent=err.code===1?"اجازه GPS رد شده است. در تنظیمات گوشی، دسترسی مکان برای مرورگر را فعال کنید و دوباره بزنید.":err.code===2?"موقعیت مکانی پیدا نشد؛ GPS گوشی و دسترسی مکان را روشن کنید و کنار پنجره یا فضای باز دوباره تلاش کنید.":err.code===3?"دریافت موقعیت بیش از حد طول کشید؛ GPS گوشی و اینترنت را روشن کنید و دوباره تلاش کنید.":"دریافت موقعیت ناموفق بود؛ صفحه را در Chrome و با HTTPS باز کنید.";
+ }
 });
 
 $("checkoutForm").addEventListener("submit",async e=>{
