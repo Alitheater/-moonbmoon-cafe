@@ -168,7 +168,7 @@ function updateCart(){
  const total=subtotal+packaging+delivery;
  const minimum=Number(feeSettings.minimum_order_toman||0);
  const feeRows=takeaway?'<div class="muted">هزینه بسته‌بندی: '+money(packaging)+' تومان</div>'+(type==="delivery"?'<div class="muted">هزینه ارسال با پیک: '+money(delivery)+' تومان</div>':""):"";
- const minimumNote=takeaway&&subtotal<minimum?'<div class="muted">حداقل مبلغ محصولات سفارش: '+money(minimum)+' تومان</div>':"";
+ const minimumNote=type!=="reservation"&&subtotal<minimum?'<div class="muted">حداقل مبلغ محصولات سفارش: '+money(minimum)+' تومان · هزینه ارسال و بسته‌بندی جزو این مبلغ نیست.</div>':"";
  const orderTotal=takeaway?feeRows+minimumNote+'<div class="cart-total">جمع کل با هزینه‌ها: '+money(total)+' تومان</div>':(lines.length?'<div class="cart-total">جمع تقریبی: '+money(subtotal)+' تومان</div>':'');
  $("cartLines").innerHTML=(lines.length?lines.join(""):'<div class="muted">سبد خرید خالی است. برای رزرو میز، می‌توانید بدون انتخاب محصول ادامه دهید.</div>')+orderTotal;
 }
@@ -297,6 +297,9 @@ $("checkoutForm").addEventListener("submit",async e=>{
  if(type==="delivery"&&!String(fd.get("delivery_address")||"").trim()){$("checkoutMessage").textContent="نشانی تحویل را وارد کنید.";return}
  if(type==="delivery"&&!deliveryCoords){$("checkoutMessage").textContent="برای بررسی محدوده ارسال، ابتدا GPS را ثبت یا نقطه محل تحویل را روی نقشه انتخاب کنید.";return}
  if(type==="delivery"&&!$("confirmDeliveryLocation").checked){$("checkoutMessage").textContent="پیش از ثبت سفارش، نشانی و نقطه دقیق تحویل را تأیید کنید.";return}
+ const minimum=Number(feeSettings.minimum_order_toman||0);
+ const productSubtotal=Object.values(cart).reduce((sum,item)=>sum+(item.quantity>0&&(!takeaway||item.takeaway_enabled!==false)?item.price*item.quantity:0),0);
+ if(hasOrder&&productSubtotal<minimum){$("checkoutMessage").textContent="حداقل مبلغ خود محصولات برای ثبت سفارش "+money(minimum)+" تومان است. هزینه ارسال و بسته‌بندی جزو حداقل سفارش محاسبه نمی‌شود.";return}
  const payload={
   request_key:crypto.randomUUID(),
   source:"web",
@@ -338,6 +341,9 @@ $("checkoutForm").addEventListener("submit",async e=>{
    DELIVERY_ZONE_NOT_CONFIGURED:"موقعیت مرکز کافه هنوز توسط مدیر تنظیم نشده است؛ سفارش با پیک فعلاً فعال نیست.",
    DELIVERY_OUTSIDE_RADIUS:"نشانی تحویل خارج از محدوده ارسال کافه است.",
    DELIVERY_LOCATION_REQUIRED:"برای سفارش با پیک، موقعیت مکانی تحویل الزامی است.",
+   DELIVERY_LOCATION_NOT_CONFIRMED:"ابتدا نشانی و نقطه محل تحویل را تأیید کنید.",
+   PRODUCT_NOT_AVAILABLE_FOR_TAKEAWAY:"یکی از اقلام سبد فقط داخل کافه قابل استفاده است؛ آن را حذف کنید یا نوع درخواست را تغییر دهید.",
+   MINIMUM_ORDER_NOT_MET:"حداقل مبلغ خود محصولات برای ثبت سفارش "+money(Number(feeSettings.minimum_order_toman||0))+" تومان است؛ هزینه ارسال و بسته‌بندی جزو آن نیست.",
    RATE_LIMITED:"تعداد درخواست‌ها زیاد است. چند دقیقه دیگر دوباره تلاش کنید.",
    PRODUCT_UNAVAILABLE:"یکی از محصولات انتخابی ناموجود شده است. منو را تازه‌سازی کنید.",
    BUSINESS_CLOSED:"کافه در تاریخ انتخاب‌شده تعطیل است؛ لطفاً روز دیگری انتخاب کنید.",
