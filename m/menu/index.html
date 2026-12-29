@@ -403,9 +403,12 @@ if(draftRaw){
   $("finalNote").value=draft.customer_note||"";
   await refreshReservationTables();
   $("reservationTable").value=draft.table_id||"manager_review";
+  const stillAvailable=!draft.table_id||Array.from($("reservationTable").options).some(option=>option.value===draft.table_id);
   const banner=document.createElement("div");
   banner.className="status";
-  banner.textContent="رزرو شما ابتدا ثبت شده است: "+(draft.table_code||"میز انتخابی")+" · ظرفیت "+draft.party_size+" نفر. اکنون محصولات را به سبد اضافه کنید؛ سپس از سبد، سفارش را همراه همین رزرو ثبت کنید.";
+  banner.textContent=stillAvailable
+   ?"رزرو شما ابتدا ثبت شده است: "+(draft.table_code||"میز انتخابی")+" · ظرفیت "+draft.party_size+" نفر. اکنون محصولات را به سبد اضافه کنید؛ سپس از سبد، سفارش را همراه همین رزرو ثبت کنید."
+   :"میز انتخابی قبلی دیگر آزاد نیست؛ پیش از ثبت سفارش، یک میز آزاد دیگر انتخاب کنید.";
   $("content").prepend(banner);
  }catch(e){
   sessionStorage.removeItem("moonbmoon_reservation_draft");
