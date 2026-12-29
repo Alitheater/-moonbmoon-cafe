@@ -111,7 +111,8 @@ let db,categories=[],products=[],selected="all",term="",cart={};
 let deliveryCoords=null;
 let publicHours={
  business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
- delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}}
+ delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}},
+ closed_dates:[]
 };
 function tehranParts(){
  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
@@ -123,6 +124,7 @@ function nextSlot(kind){
  const addDays=(date,n)=>{const [y,m,d]=date.split("-").map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
  for(let offset=0;offset<=14;offset++){
   const date=addDays(now.date,offset),dow=new Date(date+"T00:00:00Z").getUTCDay(),key=dow===5?"friday":"saturday_thursday";
+  if(publicHours.closed_dates.includes(date))continue;
   const hours=config?.[key]||{open:kind==="reservation"?(key==="friday"?"17:00":"12:30"):(key==="friday"?"17:00":"13:00"),close:kind==="reservation"?"24:00":"23:00"};
   const toMin=t=>{const [h,m]=String(t||"00:00").split(":").map(Number);return h*60+m};
   const open=toMin(hours.open),close=toMin(hours.close),latest=kind==="reservation"?close-60:close;
@@ -252,6 +254,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
    DELIVERY_LOCATION_REQUIRED:"برای سفارش با پیک، موقعیت مکانی تحویل الزامی است.",
    RATE_LIMITED:"تعداد درخواست‌ها زیاد است. چند دقیقه دیگر دوباره تلاش کنید.",
    PRODUCT_UNAVAILABLE:"یکی از محصولات انتخابی ناموجود شده است. منو را تازه‌سازی کنید.",
+   BUSINESS_CLOSED:"کافه در تاریخ انتخاب‌شده تعطیل است؛ لطفاً روز دیگری انتخاب کنید.",
    ORDER_OUTSIDE_HOURS:"این زمان خارج از ساعت سفارش‌گیری کافه است.",
    RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت پذیرش رزرو است."
   };
@@ -308,7 +311,7 @@ async function load(){
  $("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
  try{
   if(!db){const lib=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");db=lib.createClient(URL,KEY)}
-  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;}}}catch(_){}
+  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;publicHours.closed_dates=Array.isArray(hoursData.closed_dates)?hoursData.closed_dates:[];}}}catch(_){}
 
   const [cats,items]=await Promise.all([
    db.from("menu_categories").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
