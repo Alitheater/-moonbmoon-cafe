@@ -56,6 +56,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
 .section-toggle{display:flex;align-items:center;gap:8px;background:#242424;padding:11px;border-radius:10px;font-size:13px}
 .section-toggle input{width:auto;margin:0}
 .form-message{font-size:12px;color:#f0b65f;line-height:1.8;min-height:20px}
+.followup{max-width:760px;margin:20px auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}.followup h2{font-size:17px;margin:0 0 8px}.followup p{font-size:12px;color:var(--muted);line-height:1.9}.followup input{width:100%;margin:6px 0 10px;padding:11px;background:#101010;color:#fff;border:1px solid #444;border-radius:9px;font:13px Vazirmatn}.followup .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.followup .result{font-size:12px;line-height:2;color:#f0b65f;margin-top:8px;white-space:pre-line}
 @media(max-width:540px){.cart-fab{bottom:12px;left:12px}.modal{padding:0}.modal-panel{border-radius:18px 18px 0 0;max-height:94dvh;padding:15px}.checkout-form{gap:8px}}
 </style>
 </head>
@@ -96,12 +97,13 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
   </form>
  </div>
 </div>
-<footer>کافه مون‌ب‌مون · تبریز</footer>
+<section class="followup"><h2>پیگیری درخواست و ارسال فیش واریزی</h2><p>پس از تأیید اولیه رزرو یا سفارش توسط مدیریت، کد پیگیری را وارد کنید تا مبلغ قابل پرداخت و امکان ارسال تصویر فیش نمایش داده شود. کد پیگیری را نگه دارید.</p><div class="row"><input id="trackingKey" type="text" inputmode="text" autocomplete="off" placeholder="کد پیگیری دریافتی هنگام ثبت درخواست" aria-label="کد پیگیری"><button id="checkTracking" class="add-btn" type="button">بررسی وضعیت</button></div><div id="followupResult" class="result"></div><div id="receiptPanel" class="hidden"><label style="display:block;font-size:12px;margin:10px 0 5px">تصویر فیش واریزی (JPG، PNG یا WebP؛ حداکثر ۵ مگابایت)<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="sendReceipt" class="add-btn" type="button">ارسال تصویر فیش</button></div></section><footer>کافه مون‌ب‌مون · تبریز</footer>
 <script>
 (async function(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const API="https://lwupavsbgymdzxfgkpgk.supabase.co/functions/v1/moonbmoon-public-orders";
+const RECEIPT_API="https://lwupavsbgymdzxfgkpgk.supabase.co/functions/v1/moonbmoon-payment-receipts";
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("fa-IR");
@@ -210,7 +212,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"ثبت درخواست انجام نشد.");
   cart={};updateCart();form.reset();syncRequestFields();closeCheckout();
-  $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>وضعیت درخواست پس از بررسی مدیریت اعلام می‌شود.</div>';
+  $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>پس از تأیید اولیه مدیریت، از بخش «پیگیری درخواست و ارسال فیش» استفاده کنید.</div>';
  }catch(err){
   const messages={
    DELIVERY_FEES_NOT_CONFIGURED:"هزینه ارسال و بسته‌بندی هنوز در پنل مدیریت تنظیم نشده است. لطفاً فعلاً روش بیرون‌بر را انتخاب کنید.",
@@ -223,6 +225,48 @@ $("checkoutForm").addEventListener("submit",async e=>{
  }
  finally{btn.disabled=false;btn.textContent="ثبت درخواست"}
 });
+
+async function checkRequestStatus(){
+ const key=$("trackingKey").value.trim();
+ $("receiptPanel").classList.add("hidden");
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)){
+  $("followupResult").textContent="کد پیگیری معتبر نیست.";return;
+ }
+ $("checkTracking").disabled=true;$("followupResult").textContent="در حال بررسی وضعیت…";
+ try{
+  const response=await fetch(RECEIPT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",request_key:key})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||"بررسی وضعیت انجام نشد.");
+  const payment=result.payment;
+  if(!payment){
+   const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است."};
+   $("followupResult").textContent=states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.";
+   return;
+  }
+  const amount=Number(payment.amount_toman||0).toLocaleString("fa-IR")+" تومان";
+  const states={awaiting_receipt:"تأیید اولیه انجام شده است. مبلغ قابل پرداخت: "+amount+"\nلطفاً واریز کنید و تصویر فیش را ارسال کنید.",rejected:"فیش قبلی تأیید نشد. مبلغ قابل پرداخت: "+amount+"\nلطفاً تصویر واضح فیش صحیح را دوباره ارسال کنید.",submitted:"فیش دریافت شد و در انتظار تأیید نهایی مدیریت است.",approved:"پرداخت شما تأیید نهایی شد.",refunded:"وضعیت پرداخت: مسترد شده."};
+  $("followupResult").textContent=states[payment.status]||"وضعیت پرداخت: "+payment.status;
+  if(payment.status==="awaiting_receipt"||payment.status==="rejected")$("receiptPanel").classList.remove("hidden");
+ }catch(err){$("followupResult").textContent="خطا: "+err.message}
+ finally{$("checkTracking").disabled=false}
+}
+$("checkTracking").addEventListener("click",checkRequestStatus);
+$("sendReceipt").addEventListener("click",async()=>{
+ const key=$("trackingKey").value.trim(),file=$("receiptFile").files?.[0];
+ if(!file){$("followupResult").textContent="ابتدا تصویر فیش را انتخاب کنید.";return}
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){$("followupResult").textContent="فقط تصویر JPG، PNG یا WebP تا حجم ۵ مگابایت مجاز است.";return}
+ const form=new FormData();form.append("request_key",key);form.append("receipt",file);
+ const btn=$("sendReceipt");btn.disabled=true;btn.textContent="در حال ارسال…";
+ try{
+  const response=await fetch(RECEIPT_API,{method:"POST",body:form});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||"ارسال فیش انجام نشد.");
+  $("receiptFile").value="";$("followupResult").textContent="فیش با موفقیت ارسال شد و اکنون در انتظار تأیید نهایی مدیریت است.";
+  $("receiptPanel").classList.add("hidden");
+ }catch(err){$("followupResult").textContent="ارسال فیش ناموفق بود: "+err.message}
+ finally{btn.disabled=false;btn.textContent="ارسال تصویر فیش"}
+});
+
 async function load(){
  $("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
  try{
