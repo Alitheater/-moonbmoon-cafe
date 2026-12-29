@@ -460,7 +460,8 @@ async function checkRequestStatus(silent=false){
       const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"table_proposal_response",request_key:key,accept})});
       const answer=await response.json().catch(()=>({}));
       if(!response.ok||!answer.ok)throw new Error(answer.error||"TABLE_PROPOSAL_RESPONSE_FAILED");
-      $("followupResult").textContent=accept?"میز پیشنهادی تأیید شد. درخواست شما برای بررسی نهایی مدیر ارسال شد.":"پیشنهاد میز رد شد. درخواست شما برای بررسی دوباره به مدیر مجموعه برگشت.";
+      await checkRequestStatus(true);
+      if(!accept) $("followupResult").textContent="پیشنهاد میز رد شد. درخواست شما برای بررسی دوباره به مدیر مجموعه برگشت.";
      }catch(err){
       $("followupResult").textContent=err.message==="PROPOSED_TABLE_NO_LONGER_AVAILABLE"?"این میز در این فاصله دیگر آزاد نیست. مدیر مجموعه باید میز دیگری پیشنهاد دهد.":"ثبت پاسخ انجام نشد: "+err.message;
       buttons.forEach(b=>b.disabled=false);
@@ -468,7 +469,14 @@ async function checkRequestStatus(silent=false){
     };
     $("acceptTableProposal").onclick=()=>decide(true);$("rejectTableProposal").onclick=()=>decide(false);
     appendCancellationControl(result.cancellation,key);
-    }else $("followupResult").textContent=(states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.")+(arrivalMessage?"\n\n"+arrivalMessage:"");
+    }else {
+     const info=result.reservation||{};
+     const table=info.table;
+     const tableLine=table?"\nمیز تخصیص‌یافته توسط مدیریت: "+table.table_code+" · "+({indoor:"سالن داخلی",outdoor_regular:"فضای باز",outdoor_grill:"تخت و کباب",vip:"VIP"}[table.area]||table.area)+" · ظرفیت "+table.capacity+" نفر":"";
+     const noteLine=info.manager_note?"\nپیام مدیریت: "+info.manager_note:"";
+     const proposalRejected=info.table_proposal_status==="rejected"?"\nپیشنهاد قبلی میز رد شد؛ درخواست برای بررسی مجدد مدیر برگشته است.":"";
+     $("followupResult").textContent=(states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.")+tableLine+noteLine+proposalRejected+(arrivalMessage?"\n\n"+arrivalMessage:"");
+    }
    appendCancellationControl(result.cancellation,key);
    return;
   }
@@ -489,7 +497,13 @@ async function checkRequestStatus(silent=false){
   const transferInfo=bankLines?"\nاطلاعات واریز:\n"+bankLines:"\nاطلاعات حساب هنوز توسط مدیریت ثبت نشده است.";
   const states={awaiting_receipt:"تأیید اولیه انجام شده است. مبلغ قابل پرداخت: "+amount+"\nلطفاً واریز کنید و تصویر فیش را ارسال کنید."+transferInfo,rejected:"فیش قبلی تأیید نشد. مبلغ قابل پرداخت: "+amount+"\nلطفاً تصویر واضح فیش صحیح را دوباره ارسال کنید."+transferInfo,submitted:"فیش دریافت شد و در انتظار تأیید نهایی مدیریت است.",approved:"پرداخت شما تأیید نهایی شد.",refunded:"وضعیت پرداخت: مسترد شده."};
   const refundLine=payment.refund_deadline_at?"\nمهلت عودت بیعانه: "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(payment.refund_deadline_at)):payment.refunded_at?"\nبیعانه در تاریخ "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(payment.refunded_at))+" عودت شده است.":"";
-  $("followupResult").textContent=(states[payment.status]||"وضعیت پرداخت: "+payment.status)+breakdownText+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
+  const reservationInfo=result.reservation||{};
+  const assignedTable=reservationInfo.table;
+  const tableLine=assignedTable?"\nمیز تأییدشده: "+assignedTable.table_code+" · "+({indoor:"سالن داخلی",outdoor_regular:"فضای باز",outdoor_grill:"تخت و کباب",vip:"VIP"}[assignedTable.area]||assignedTable.area)+" · ظرفیت "+assignedTable.capacity+" نفر":"";
+  const managerNote=reservationInfo.manager_note?"\nپیام مدیریت: "+reservationInfo.manager_note:"";
+  const rejectionNote=payment.status==="rejected"&&payment.note?"\nعلت رد فیش: "+payment.note:"";
+  const approvedMessage=payment.status==="approved"&&reservationInfo.status==="approved"?"\nرزرو میز و سفارش شما هر دو تأیید نهایی شده‌اند.": "";
+  $("followupResult").textContent=(states[payment.status]||"وضعیت پرداخت: "+payment.status)+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
   appendCancellationControl(result.cancellation,key);
   if(payment.status==="awaiting_receipt"||payment.status==="rejected")$("receiptPanel").classList.remove("hidden");
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
@@ -508,6 +522,7 @@ $("sendReceipt").addEventListener("click",async()=>{
   if(!response.ok||!result.ok)throw new Error(result.error||"ارسال فیش انجام نشد.");
   $("receiptFile").value="";$("followupResult").textContent="فیش با موفقیت ارسال شد و اکنون در انتظار تأیید نهایی مدیریت است.";
   $("receiptPanel").classList.add("hidden");
+  await checkRequestStatus(true);
  }catch(err){$("followupResult").textContent="ارسال فیش ناموفق بود: "+err.message}
  finally{btn.disabled=false;btn.textContent="ارسال تصویر فیش"}
 });
