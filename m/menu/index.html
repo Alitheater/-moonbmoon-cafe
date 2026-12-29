@@ -79,8 +79,8 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
    <label class="wide">نوع درخواست<select name="request_type" id="requestType"><option value="pickup">سفارش بیرون‌بر</option><option value="delivery">ارسال با پیک</option><option value="reservation">فقط رزرو میز</option><option value="table_preorder">رزرو میز همراه سفارش غذا</option></select></label>
    <div id="orderFields" class="wide">
     <div class="checkout-form">
-     <label>تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
-     <label>ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
+     <label id="orderDateField">تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
+     <label id="orderTimeField">ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
      <label id="addressField" class="wide hidden">نشانی کامل تحویل<textarea name="delivery_address" maxlength="1000"></textarea><button id="getDeliveryLocation" class="cat" type="button" style="margin-top:8px">ثبت موقعیت تحویل با GPS</button><small id="deliveryLocationStatus" class="muted">برای بررسی محدوده ارسال، موقعیت مکانی را ثبت کنید.</small></label>
     </div>
    </div>
@@ -212,7 +212,10 @@ function syncRequestFields(){
  $("orderFields").classList.toggle("hidden",!hasOrder);
  $("reservationFields").classList.toggle("hidden",!hasReservation);
  $("addressField").classList.toggle("hidden",type!=="delivery");
- $("orderDate").required=hasOrder;$("orderTime").required=hasOrder;
+ const manualOrderSchedule=hasOrder&&type!=="pickup";
+ $("orderDateField").classList.toggle("hidden",!manualOrderSchedule);
+ $("orderTimeField").classList.toggle("hidden",!manualOrderSchedule);
+ $("orderDate").required=manualOrderSchedule;$("orderTime").required=manualOrderSchedule;
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
@@ -249,8 +252,8 @@ $("checkoutForm").addEventListener("submit",async e=>{
  };
  if(hasOrder)payload.order={
   order_type:type,
-  requested_date:String(fd.get("order_date")),
-  requested_time:String(fd.get("order_time")),
+  requested_date:type==="pickup"?null:String(fd.get("order_date")),
+  requested_time:type==="pickup"?null:String(fd.get("order_time")),
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
   delivery_lat:type==="delivery"?deliveryCoords.lat:null,
   delivery_long:type==="delivery"?deliveryCoords.lon:null,
