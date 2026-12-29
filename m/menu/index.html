@@ -110,6 +110,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
 let deliveryCoords=null,feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
+let arrivalRefreshTimer=null;
 let publicHours={
  business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
  delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}},
@@ -315,6 +316,8 @@ async function checkRequestStatus(){
   if(!response.ok||!result.ok)throw new Error(result.error||"بررسی وضعیت انجام نشد.");
   const payment=result.payment;
   const arrivalMessage=result.arrival?.message||"";
+   if(result.arrival&&!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{if(document.visibilityState==="visible"&&$("trackingKey").value.trim()===key)checkRequestStatus()},120000);
+   if(!result.arrival&&arrivalRefreshTimer){clearInterval(arrivalRefreshTimer);arrivalRefreshTimer=null;}
   if(!payment){
    const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است."};
    const proposal=result.table_proposal;
