@@ -137,7 +137,7 @@ function updateCart(){
  const entries=Object.entries(cart).filter(([id,x])=>x.quantity>0);
  const count=entries.reduce((s,[id,x])=>s+x.quantity,0);
  $("cartCount").textContent=money(count);
- $("cartButton").disabled=count===0;
+ // Keep checkout accessible even with an empty cart so customers can submit reservation-only requests.
  if(!entries.length){$("cartLines").innerHTML='<div class="muted">سبد خرید خالی است. برای رزرو میز، می‌توانید بدون انتخاب محصول ادامه دهید.</div>';return}
  let total=0;
  $("cartLines").innerHTML=entries.map(([id,x])=>{const line=x.price*x.quantity;total+=line;return '<div class="cart-line"><div>'+esc(x.name)+'<br><span class="muted">'+money(x.price)+' تومان</span></div><div class="qty-tools"><button type="button" data-qty="-1" data-id="'+esc(id)+'">−</button><b>'+money(x.quantity)+'</b><button type="button" data-qty="1" data-id="'+esc(id)+'">+</button></div></div>'}).join("")+'<div class="cart-total">جمع تقریبی: '+money(total)+' تومان</div>';
