@@ -88,8 +88,9 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
     <div class="checkout-form">
      <label>تاریخ رزرو<input name="reserve_date" id="reserveDate" type="date"></label>
      <label>ساعت رزرو<input name="reserve_time" id="reserveTime" type="time" step="1800"></label>
-     <label>تعداد نفرات<input name="party_size" type="number" min="1" max="30" value="2"></label>
-     <label>بخش موردنظر<select name="requested_area"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">VIP</option></select></label>
+     <label>تعداد نفرات<input name="party_size" id="reservationParty" type="number" min="1" max="30" value="2"></label>
+     <label>بخش موردنظر<select name="requested_area" id="reservationArea"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">VIP</option></select></label>
+     <label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select name="table_id" id="reservationTable" required><option value="">ابتدا تاریخ، ساعت و تعداد نفرات را انتخاب کنید</option></select><small id="tableAvailabilityMessage" class="muted">میزهای آزاد پس از بررسی زمان رزرو نمایش داده می‌شوند.</small></label>
     </div>
    </div>
    <label class="wide">توضیحات نهایی<textarea name="final_note" maxlength="1000" placeholder="توضیحات سفارش یا رزرو (اختیاری)"></textarea></label>
@@ -182,6 +183,28 @@ function openCheckout(){
 function closeCheckout(){$("checkoutModal").classList.remove("open")}
 $("cartButton").onclick=openCheckout;$("closeCheckout").onclick=closeCheckout;
 $("checkoutModal").addEventListener("click",e=>{if(e.target===$("checkoutModal"))closeCheckout()});
+let tableAvailabilityRequest=0;
+async function refreshReservationTables(){
+ const select=$("reservationTable"),message=$("tableAvailabilityMessage");
+ const date=$("reserveDate").value,time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
+ select.innerHTML='<option value="">در حال بررسی میزهای آزاد…</option>';select.disabled=true;
+ if(!date||!time||!Number.isInteger(party)||party<1||party>30){message.textContent="تاریخ، ساعت و تعداد نفرات معتبر را وارد کنید.";return}
+ const request=++tableAvailabilityRequest;
+ try{
+  const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:60})});
+  const result=await response.json().catch(()=>({}));
+  if(request!==tableAvailabilityRequest)return;
+  if(!response.ok||!result.ok)throw new Error(result.error||"AVAILABILITY_UNAVAILABLE");
+  const tables=result.tables||[];
+  if(!tables.length){select.innerHTML='<option value="">در این زمان میز مناسبی آزاد نیست</option>';message.textContent="می‌توانید ساعت دیگری انتخاب کنید یا درخواست را برای بررسی مدیر ثبت کنید.";return}
+  select.innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر</option>').join("");
+  select.disabled=false;message.textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
+ }catch(err){
+  if(request!==tableAvailabilityRequest)return;
+  select.innerHTML='<option value="">بررسی میزها انجام نشد</option>';
+  message.textContent=({BUSINESS_CLOSED:"کافه در این تاریخ تعطیل است.",RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت رزرو است.",RESERVATION_SLOT_IN_PAST:"زمان انتخابی گذشته است."}[err.message]||"دریافت میزهای آزاد ممکن نشد؛ زمان را بررسی و دوباره تلاش کنید.");
+ }finally{if(request===tableAvailabilityRequest&&select.options.length>1)select.disabled=false}
+}
 function syncRequestFields(){
  const type=$("requestType").value;
  const hasOrder=type!=="reservation";
@@ -193,7 +216,8 @@ function syncRequestFields(){
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",()=>{syncRequestFields();const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;});
+$("requestType").addEventListener("change",()=>{syncRequestFields();const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
+["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
 $("getDeliveryLocation").addEventListener("click",()=>{
  const status=$("deliveryLocationStatus");
@@ -213,6 +237,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
  const form=e.currentTarget,fd=new FormData(form),type=fd.get("request_type");
  const items=Object.entries(cart).filter(([id,x])=>x.quantity>0).map(([product_id,x])=>({product_id,quantity:x.quantity}));
  const hasOrder=type!=="reservation",hasReservation=type==="reservation"||type==="table_preorder";
+ if(hasReservation&&!String(fd.get("table_id")||"")){$("checkoutMessage").textContent="ابتدا یکی از میزهای آزاد و متناسب با تعداد نفرات را انتخاب کنید.";return}
  if(hasOrder&&!items.length){$("checkoutMessage").textContent="برای ثبت سفارش، ابتدا محصولی به سبد اضافه کنید.";return}
  if(type==="delivery"&&!String(fd.get("delivery_address")||"").trim()){$("checkoutMessage").textContent="نشانی تحویل را وارد کنید.";return}
  if(type==="delivery"&&!deliveryCoords){$("checkoutMessage").textContent="برای بررسی محدوده ارسال، ابتدا موقعیت تحویل را با GPS ثبت کنید.";return}
@@ -232,6 +257,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   final_note:String(fd.get("final_note")||"").trim()
  };
  if(hasReservation)payload.reservation={
+  table_id:String(fd.get("table_id")||""),
   requested_date:String(fd.get("reserve_date")),
   requested_time:String(fd.get("reserve_time")),
   party_size:Number(fd.get("party_size")),
