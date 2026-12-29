@@ -54,7 +54,7 @@ function formatCell(key,value){
   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"}).format(d);
  }
  if(key==="requested_time")return String(value).slice(0,5);
- if(key==="requested_for"||key==="created_at"){
+ if(key==="requested_for"||key==="created_at"||key==="arrival_deadline_at"||key==="checked_in_at"){
   const d=new Date(value);
   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(d);
  }
@@ -184,7 +184,7 @@ function actionControl(kind,o){
  
  const tableSelect=kind==="reservations" ? '<select class="field reservation-table" data-id="'+esc(o.id)+'" style="min-width:145px;margin:5px 0;padding:7px;direction:rtl;text-align:right"><option value="">بدون تخصیص میز</option>'+reservationTableOptions.filter(t=>t.area===o.requested_area&&t.capacity>=o.party_size&&o.party_size>=(t.capacity===4?3:t.capacity===6?4:t.capacity===7?5:1)&&(t.status==="free"||t.status==="reserved"||t.id===o.table_id||t.id===o.proposed_table_id)).map(t=>'<option value="'+esc(t.id)+'" '+(t.id===(o.proposed_table_id||o.table_id)?'selected':'')+'>'+esc(t.table_code)+' · '+esc(t.capacity)+' نفر</option>').join("")+'</select><button class="btn reservation-table-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت قطعی میز توسط مدیر</button>'+(o.table_proposal_status==="pending"?'<span class="muted">پیشنهاد در انتظار پاسخ مشتری است.</span>':'<button class="btn reservation-table-propose" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">پیشنهاد میز به مشتری</button>') : '';
  const depositInput=kind==="reservations" ? '<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه را پیش از تأیید اولیه تعیین کنید" style="width:115px;margin:4px 0;padding:7px">' : '';
- const sessionActions=kind==="reservations"&&o.status==="approved"&&o.table_id?'<button class="btn open-reservation-session" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت حضور و بازکردن حساب میز</button><button class="btn no-show-review" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">بررسی عدم حضور</button>':'';
+ const sessionActions=kind==="reservations"&&o.status==="approved"&&o.table_id?(o.checked_in_at?'<span class="muted">حضور ثبت شده: '+esc(formatCell("checked_in_at",o.checked_in_at))+'</span>':'<button class="btn open-reservation-session" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت حضور و بازکردن حساب میز</button><button class="btn no-show-review" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">بررسی عدم حضور</button>'):'';
  return sessionActions+depositInput+tableSelect+'<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
 }
 async function uploadProductImage(file,productId){
