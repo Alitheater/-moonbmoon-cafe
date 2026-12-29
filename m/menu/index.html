@@ -109,16 +109,28 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
 let deliveryCoords=null;
+let publicHours={
+ business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
+ delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}}
+};
 function tehranParts(){
  const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
  return {date:p.year+"-"+p.month+"-"+p.day,hour:Number(p.hour),minute:Number(p.minute)};
 }
-function nextSlot(){
- const p=tehranParts();let mins=p.hour*60+p.minute;mins=Math.ceil((mins+1)/30)*30;
- let day=p.date;
- if(mins>=1440){mins=0;const [y,m,d]=day.split("-").map(Number);const n=new Date(Date.UTC(y,m-1,d+1));day=n.toISOString().slice(0,10);}
- return {date:day,time:String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0")};
+function nextSlot(kind){
+ const now=tehranParts(),config=kind==="reservation"?publicHours.business_hours:publicHours.delivery_hours;
+ const addDays=(date,n)=>{const [y,m,d]=date.split("-").map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
+ for(let offset=0;offset<=14;offset++){
+  const date=addDays(now.date,offset),dow=new Date(date+"T00:00:00Z").getUTCDay(),key=dow===5?"friday":"saturday_thursday";
+  const hours=config?.[key]||{open:kind==="reservation"?(key==="friday"?"17:00":"12:30"):(key==="friday"?"17:00":"13:00"),close:kind==="reservation"?"24:00":"23:00"};
+  const toMin=t=>{const [h,m]=String(t||"00:00").split(":").map(Number);return h*60+m};
+  const open=toMin(hours.open),close=toMin(hours.close),latest=kind==="reservation"?close-60:close;
+  let candidate=offset===0?now.hour*60+now.minute+1:open;
+  candidate=Math.max(open,Math.ceil(candidate/30)*30);
+  if(candidate<=latest)return {date,time:String(Math.floor(candidate/60)).padStart(2,"0")+":"+String(candidate%60).padStart(2,"0")};
+ }
+ const date=addDays(now.date,1);return {date,time:kind==="reservation"?"12:30":"13:00"};
 }
 function showError(message){$("content").innerHTML='<div class="status">دریافت منو با مشکل روبه‌رو شد.<br>'+esc(message)+'<br><button class="cat" id="retry">تلاش دوباره</button></div>';const b=$("retry");if(b)b.onclick=load}
 function renderCategories(){
@@ -159,9 +171,10 @@ $("cartLines").addEventListener("click",e=>{
 });
 function openCheckout(){
  $("checkoutModal").classList.add("open");updateCart();
- const slot=nextSlot();
- $("orderDate").value=slot.date;$("reserveDate").value=slot.date;
- $("orderTime").value=slot.time;$("reserveTime").value=slot.time;
+ const orderSlot=nextSlot("order"),reservationSlot=nextSlot("reservation");
+ $("orderDate").value=orderSlot.date;$("reserveDate").value=reservationSlot.date;
+ $("orderTime").value=orderSlot.time;$("reserveTime").value=reservationSlot.time;
+ $("orderDate").min=tehranParts().date;$("reserveDate").min=tehranParts().date;
  $("checkoutMessage").textContent="";
 }
 function closeCheckout(){$("checkoutModal").classList.remove("open")}
@@ -178,7 +191,7 @@ function syncRequestFields(){
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",syncRequestFields);
+$("requestType").addEventListener("change",()=>{syncRequestFields();const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;});
 
 $("getDeliveryLocation").addEventListener("click",()=>{
  const status=$("deliveryLocationStatus");
@@ -295,6 +308,8 @@ async function load(){
  $("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
  try{
   if(!db){const lib=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");db=lib.createClient(URL,KEY)}
+  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;}}}catch(_){}
+
   const [cats,items]=await Promise.all([
    db.from("menu_categories").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
    db.from("menu_products").select("id,category_id,name,description,ingredients,price_toman,image_path,sort_order").eq("is_active",true).eq("stock_status","available").order("sort_order")
