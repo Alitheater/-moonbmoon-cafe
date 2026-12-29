@@ -314,11 +314,12 @@ async function checkRequestStatus(){
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"بررسی وضعیت انجام نشد.");
   const payment=result.payment;
+  const arrivalMessage=result.arrival?.message||"";
   if(!payment){
    const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است."};
    const proposal=result.table_proposal;
    if(proposal){
-    $("followupResult").innerHTML='<p>مدیر مجموعه برای رزرو شما میز جایگزین پیشنهاد کرده است:</p><p><strong>'+esc(proposal.table_code)+'</strong> · ظرفیت '+esc(proposal.capacity||"—")+' نفر<br>تاریخ: '+esc(proposal.requested_date)+' · ساعت: '+esc(String(proposal.requested_time||"").slice(0,5))+'<br>تعداد مهمان: '+esc(proposal.party_size)+' نفر'+(proposal.note?'<br>توضیح مدیر: '+esc(proposal.note):'')+'</p><p>آیا این میز را تأیید می‌کنید؟</p><button id="acceptTableProposal" class="add-btn" type="button">تأیید میز پیشنهادی</button> <button id="rejectTableProposal" class="add-btn" type="button">رد پیشنهاد</button>';
+    $("followupResult").innerHTML='<p>مدیر مجموعه برای رزرو شما میز جایگزین پیشنهاد کرده است:</p><p><strong>'+esc(proposal.table_code)+'</strong> · ظرفیت '+esc(proposal.capacity||"—")+' نفر<br>تاریخ: '+esc(proposal.requested_date)+' · ساعت: '+esc(String(proposal.requested_time||"").slice(0,5))+'<br>تعداد مهمان: '+esc(proposal.party_size)+' نفر'+(proposal.note?'<br>توضیح مدیر: '+esc(proposal.note):'')+'</p>'+(arrivalMessage?'<p><strong>'+esc(arrivalMessage)+'</strong></p>':'')+'<p>آیا این میز را تأیید می‌کنید؟</p><button id="acceptTableProposal" class="add-btn" type="button">تأیید میز پیشنهادی</button> <button id="rejectTableProposal" class="add-btn" type="button">رد پیشنهاد</button>';
     const decide=async accept=>{
      const buttons=[$("acceptTableProposal"),$("rejectTableProposal")];buttons.forEach(b=>b.disabled=true);
      $("followupResult").insertAdjacentText("beforeend","\nدر حال ثبت پاسخ…");
@@ -333,7 +334,7 @@ async function checkRequestStatus(){
      }
     };
     $("acceptTableProposal").onclick=()=>decide(true);$("rejectTableProposal").onclick=()=>decide(false);
-   }else $("followupResult").textContent=states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.";
+    }else $("followupResult").textContent=(states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.")+(arrivalMessage?"\n\n"+arrivalMessage:"");
    return;
   }
   const amount=Number(payment.amount_toman||0).toLocaleString("fa-IR")+" تومان";
@@ -341,7 +342,7 @@ async function checkRequestStatus(){
   const bankLines=[info.payment_bank_name&&("بانک: "+info.payment_bank_name),info.payment_account_holder&&("صاحب حساب: "+info.payment_account_holder),info.payment_card_number&&("شماره کارت: "+info.payment_card_number),info.payment_iban&&("شماره شبا: "+info.payment_iban)].filter(Boolean).join("\n");
   const transferInfo=bankLines?"\nاطلاعات واریز:\n"+bankLines:"\nاطلاعات حساب هنوز توسط مدیریت ثبت نشده است.";
   const states={awaiting_receipt:"تأیید اولیه انجام شده است. مبلغ قابل پرداخت: "+amount+"\nلطفاً واریز کنید و تصویر فیش را ارسال کنید."+transferInfo,rejected:"فیش قبلی تأیید نشد. مبلغ قابل پرداخت: "+amount+"\nلطفاً تصویر واضح فیش صحیح را دوباره ارسال کنید."+transferInfo,submitted:"فیش دریافت شد و در انتظار تأیید نهایی مدیریت است.",approved:"پرداخت شما تأیید نهایی شد.",refunded:"وضعیت پرداخت: مسترد شده."};
-  $("followupResult").textContent=states[payment.status]||"وضعیت پرداخت: "+payment.status;
+  $("followupResult").textContent=(states[payment.status]||"وضعیت پرداخت: "+payment.status)+(arrivalMessage?"\n\n"+arrivalMessage:"");
   if(payment.status==="awaiting_receipt"||payment.status==="rejected")$("receiptPanel").classList.remove("hidden");
  }catch(err){$("followupResult").textContent="خطا: "+err.message}
  finally{$("checkTracking").disabled=false}
