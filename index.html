@@ -31,7 +31,7 @@ const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const configs={
- reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,deposit_toman,status,customer_note,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","بیعانه (تومان)","وضعیت","یادداشت مشتری","ثبت"],actions:true},
+ reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,proposed_table_id,table_proposal_status,table_proposal_note,deposit_toman,status,customer_note,request_key,linked_order_id,created_at",heads:["تاریخ","ساعت","نفرات","بخش","میز پیشنهادی","بیعانه (تومان)","وضعیت","یادداشت مشتری","ثبت"],actions:true},
  orders:{table:"orders",select:"id,order_type,status,total_toman,requested_for,reservation_id,request_key,created_at,final_note,delivery_address,source",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
@@ -47,6 +47,7 @@ function formatCell(key,value){
  if(value==null||value==="")return "—";
  if(key==="payment_type")return value==="deposit"?"بیعانه رزرو":value==="order_payment"?"پرداخت سفارش":String(value);
  if(key==="order_type")return ({delivery:"ارسال با پیک",pickup:"بیرون‌بر",table_preorder:"سفارش همراه رزرو میز"}[value]||String(value));
+ if(key==="table_proposal_status")return ({none:"—",pending:"منتظر پاسخ مشتری",accepted:"پیشنهاد پذیرفته شد",rejected:"پیشنهاد رد شد"}[value]||String(value));
  if(key==="status")return ({pending:"در انتظار بررسی",urgent_review:"بررسی فوری",awaiting_payment:"منتظر واریز",payment_submitted:"فیش ارسال شده",approved:"تأیید نهایی",accepted:"تأیید پرداخت",preparing:"در حال آماده‌سازی",ready:"آماده",completed:"تکمیل شده",rejected:"رد شده",cancelled:"لغو شده",submitted:"فیش در انتظار بررسی",awaiting_receipt:"منتظر فیش",refunded:"مسترد شده"}[value]||String(value));
  if(key==="requested_date"){
   const d=new Date(String(value).slice(0,10)+"T12:00:00Z");
@@ -138,7 +139,7 @@ function actionControl(kind,o){
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
  if(kind==="tables")return '<select class="field action-select" data-kind="tables" data-id="'+esc(o.id)+'" style="min-width:135px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="tables" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت وضعیت</button><button class="btn table-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ذخیره میز</button>';
  
- const tableSelect=kind==="reservations" ? '<select class="field reservation-table" data-id="'+esc(o.id)+'" style="min-width:145px;margin:5px 0;padding:7px;direction:rtl;text-align:right"><option value="">بدون تخصیص میز</option>'+reservationTableOptions.filter(t=>t.area===o.requested_area&&t.capacity>=o.party_size&&(t.status==="free"||t.status==="reserved"||t.id===o.table_id)).map(t=>'<option value="'+esc(t.id)+'" '+(t.id===o.table_id?'selected':'')+'>'+esc(t.table_code)+' · '+esc(t.capacity)+' نفر</option>').join("")+'</select><button class="btn reservation-table-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت میز رزرو</button>' : '';
+ const tableSelect=kind==="reservations" ? '<select class="field reservation-table" data-id="'+esc(o.id)+'" style="min-width:145px;margin:5px 0;padding:7px;direction:rtl;text-align:right"><option value="">بدون تخصیص میز</option>'+reservationTableOptions.filter(t=>t.area===o.requested_area&&t.capacity>=o.party_size&&o.party_size>=(t.capacity===4?3:t.capacity===6?4:t.capacity===7?5:1)&&(t.status==="free"||t.status==="reserved"||t.id===o.table_id||t.id===o.proposed_table_id)).map(t=>'<option value="'+esc(t.id)+'" '+(t.id===o.table_id?'selected':'')+'>'+esc(t.table_code)+' · '+esc(t.capacity)+' نفر</option>').join("")+'</select><button class="btn reservation-table-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت قطعی میز توسط مدیر</button><button class="btn reservation-table-propose" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">پیشنهاد میز به مشتری</button>' : '';
  const depositInput=kind==="reservations" ? '<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه را پیش از تأیید اولیه تعیین کنید" style="width:115px;margin:4px 0;padding:7px">' : '';
  return depositInput+tableSelect+'<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تغییر</button>';
 }
@@ -162,6 +163,15 @@ $("dataArea").addEventListener("click",async ev=>{
   const {error}=await db.from("cafe_tables").update({table_code,area,capacity,deposit_toman}).eq("id",id);
   if(error){alert("ذخیره میز انجام نشد: "+error.message);tableButton.disabled=false;tableButton.textContent="ذخیره میز";return}
   await load();return
+ }
+ const proposeButton=ev.target.closest(".reservation-table-propose");
+ if(proposeButton){
+  const id=proposeButton.dataset.id,tableId=$("dataArea").querySelector('.reservation-table[data-id="'+id+'"]').value||null;
+  if(!tableId){alert("ابتدا میز جایگزین را انتخاب کنید.");return}
+  proposeButton.disabled=true;proposeButton.textContent="در حال ارسال پیشنهاد…";
+  const {data,error}=await db.rpc("manager_propose_reservation_table",{p_reservation_id:id,p_table_id:tableId,p_note:null});
+  if(error||!data?.ok){const messages={TABLE_TIME_CONFLICT:"این میز در این بازه رزرو دیگری دارد.",TABLE_CAPACITY_OR_AREA_MISMATCH:"ظرفیت یا حداقل نفرات میز مناسب نیست.",TABLE_NOT_AVAILABLE:"این میز در حال حاضر آزاد نیست.",TABLE_PROPOSAL_ALREADY_PENDING:"برای این رزرو پیشنهاد در انتظار پاسخ وجود دارد."};alert(messages[error?.message]||"ارسال پیشنهاد انجام نشد: "+(error?.message||"خطای نامشخص"));proposeButton.disabled=false;proposeButton.textContent="پیشنهاد میز به مشتری";return}
+  await load();alert("پیشنهاد میز برای مشتری ثبت شد. تا زمان تأیید مشتری، میز قطعی تخصیص پیدا نمی‌کند.");return;
  }
  const tableAssignButton=ev.target.closest(".reservation-table-save");
  if(tableAssignButton){
