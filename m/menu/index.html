@@ -232,7 +232,7 @@ async function refreshReservationTables(){
   if(!response.ok||!result.ok)throw new Error(result.error||"AVAILABILITY_UNAVAILABLE");
   const tables=result.tables||[];
   if(!tables.length){select.innerHTML='<option value="">میز آزاد موجود نیست</option><option value="manager_review">ثبت درخواست برای بررسی مدیر مجموعه</option>';select.disabled=false;message.textContent="میز آزاد مناسبی پیدا نشد؛ می‌توانید درخواست را برای بررسی و پیشنهاد میز جایگزین توسط مدیر ثبت کنید.";return}
-  select.innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+esc(Number(t.deposit_toman||0).toLocaleString("fa-IR"))+' تومان</option>').join("");
+  select.innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+esc(Number(t.deposit_toman||0).toLocaleString("fa-IR"))+' تومان</option>').join("")+'<option value="manager_review">انتخاب میز توسط مدیر مجموعه</option>';
   select.disabled=false;message.textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
  }catch(err){
   if(request!==tableAvailabilityRequest)return;
@@ -373,7 +373,14 @@ $("checkoutForm").addEventListener("submit",async e=>{
    PRODUCT_UNAVAILABLE:"یکی از محصولات انتخابی ناموجود شده است. منو را تازه‌سازی کنید.",
    BUSINESS_CLOSED:"کافه در تاریخ انتخاب‌شده تعطیل است؛ لطفاً روز دیگری انتخاب کنید.",
    ORDER_OUTSIDE_HOURS:"این زمان خارج از ساعت سفارش‌گیری کافه است.",
-   RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت پذیرش رزرو است."
+   RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت پذیرش رزرو است.",
+   RESERVATION_EXCEEDS_CLOSING:"مدت رزرو از ساعت پایان کار کافه عبور می‌کند.",
+   RESERVATION_OUT_OF_RANGE:"تاریخ، ساعت، تعداد نفرات یا مدت رزرو معتبر نیست.",
+   TABLE_NOT_AVAILABLE:"این میز دیگر آزاد نیست؛ میز دیگری انتخاب کنید یا انتخاب مدیر را بزنید.",
+   TABLE_CAPACITY_OR_AREA_MISMATCH:"ظرفیت یا بخش میز با درخواست شما مطابقت ندارد.",
+   TABLE_TIME_CONFLICT:"این میز در این ساعت برای رزرو دیگری ثبت شده است.",
+   TABLE_PREORDER_RESERVATION_DATETIME_MISMATCH:"زمان سفارش باید دقیقاً با زمان رزرو میز یکسان باشد.",
+   ORDER_SLOT_INVALID:"زمان سفارش معتبر نیست؛ لطفاً زمان را دوباره انتخاب کنید."
   };
   $("checkoutMessage").textContent=messages[err.message]||"ثبت درخواست انجام نشد: "+err.message;
  }
@@ -449,7 +456,7 @@ async function checkRequestStatus(silent=false){
   const arrivalMessage=result.arrival?.message||"";
    if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);const focused=$("followupResult").contains(document.activeElement)||document.activeElement===$("receiptFile");if(document.visibilityState==="visible"&&valid&&!focused)checkRequestStatus(true)},8000);
   if(!payment){
-   const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است.",no_show:"رزرو به دلیل عدم حضور لغو شده است؛ بیعانه مسترد نمی‌شود."};
+   const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو و سفارش تأیید نهایی شده‌اند.",rejected:"درخواست رزرو و سفارش توسط مدیریت رد شده است.",no_show:"رزرو به دلیل عدم حضور لغو شده است؛ بیعانه مسترد نمی‌شود."};
    const proposal=result.table_proposal;
    if(proposal){
     $("followupResult").innerHTML='<p>مدیر مجموعه برای رزرو شما میز جایگزین پیشنهاد کرده است:</p><p><strong>'+esc(proposal.table_code)+'</strong> · ظرفیت '+esc(proposal.capacity||"—")+' نفر<br>تاریخ: '+esc(proposal.requested_date)+' · ساعت: '+esc(String(proposal.requested_time||"").slice(0,5))+'<br>تعداد مهمان: '+esc(proposal.party_size)+' نفر'+(proposal.note?'<br>توضیح مدیر: '+esc(proposal.note):'')+'</p>'+(arrivalMessage?'<p><strong>'+esc(arrivalMessage)+'</strong></p>':'')+'<p>آیا این میز را تأیید می‌کنید؟</p><button id="acceptTableProposal" class="add-btn" type="button">تأیید میز پیشنهادی</button> <button id="rejectTableProposal" class="add-btn" type="button">رد پیشنهاد</button>';
@@ -473,7 +480,7 @@ async function checkRequestStatus(silent=false){
      const info=result.reservation||{};
      const table=info.table;
      const tableLine=table?"\nمیز تخصیص‌یافته توسط مدیریت: "+table.table_code+" · "+({indoor:"سالن داخلی",outdoor_regular:"فضای باز",outdoor_grill:"تخت و کباب",vip:"VIP"}[table.area]||table.area)+" · ظرفیت "+table.capacity+" نفر":"";
-     const noteLine=info.manager_note?"\nپیام مدیریت: "+info.manager_note:"";
+     const noteLine=info.manager_note?"\nپیام مدیریت: "+info.manager_note:(info.table_proposal_note?"\nتوضیح پیشنهاد میز: "+info.table_proposal_note:"");
      const proposalRejected=info.table_proposal_status==="rejected"?"\nپیشنهاد قبلی میز رد شد؛ درخواست برای بررسی مجدد مدیر برگشته است.":"";
      $("followupResult").textContent=(states[result.request_status]||"درخواست شما ثبت شده و در حال بررسی است.")+tableLine+noteLine+proposalRejected+(arrivalMessage?"\n\n"+arrivalMessage:"");
     }
@@ -500,12 +507,13 @@ async function checkRequestStatus(silent=false){
   const reservationInfo=result.reservation||{};
   const assignedTable=reservationInfo.table;
   const tableLine=assignedTable?"\nمیز تأییدشده: "+assignedTable.table_code+" · "+({indoor:"سالن داخلی",outdoor_regular:"فضای باز",outdoor_grill:"تخت و کباب",vip:"VIP"}[assignedTable.area]||assignedTable.area)+" · ظرفیت "+assignedTable.capacity+" نفر":"";
-  const managerNote=reservationInfo.manager_note?"\nپیام مدیریت: "+reservationInfo.manager_note:"";
+  const managerNote=reservationInfo.manager_note?"\nپیام مدیریت: "+reservationInfo.manager_note:(reservationInfo.table_proposal_note?"\nتوضیح پیشنهاد میز: "+reservationInfo.table_proposal_note:"");
   const rejectionNote=payment.status==="rejected"&&payment.note?"\nعلت رد فیش: "+payment.note:"";
   const approvedMessage=payment.status==="approved"&&reservationInfo.status==="approved"?"\nرزرو میز و سفارش شما هر دو تأیید نهایی شده‌اند.": "";
-  $("followupResult").textContent=(states[payment.status]||"وضعیت پرداخت: "+payment.status)+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
+  const paymentStateText=reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
+  $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
   appendCancellationControl(result.cancellation,key);
-  if(payment.status==="awaiting_receipt"||payment.status==="rejected")$("receiptPanel").classList.remove("hidden");
+  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
  finally{if(!silent)$("checkTracking").disabled=false}
 }
