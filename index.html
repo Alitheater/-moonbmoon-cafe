@@ -45,6 +45,8 @@ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">"
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
  if(value==null||value==="")return "—";
+ if(key==="payment_type")return value==="deposit"?"بیعانه رزرو":value==="order_payment"?"پرداخت سفارش":String(value);
+ if(key==="status")return ({pending:"در انتظار بررسی",urgent_review:"بررسی فوری",awaiting_payment:"منتظر واریز",payment_submitted:"فیش ارسال شده",approved:"تأیید نهایی",accepted:"تأیید پرداخت",preparing:"در حال آماده‌سازی",ready:"آماده",completed:"تکمیل شده",rejected:"رد شده",cancelled:"لغو شده",submitted:"فیش در انتظار بررسی",awaiting_receipt:"منتظر فیش",refunded:"مسترد شده"}[value]||String(value));
  if(key==="requested_date"){
   const d=new Date(String(value).slice(0,10)+"T12:00:00Z");
   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"}).format(d);
@@ -96,7 +98,7 @@ function actionControl(kind,o){
  if(kind==="products") return '<select class="field action-select" data-kind="products" data-id="'+esc(o.id)+'" style="min-width:125px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.products.map(x=>'<option value="'+x[0]+'" '+(x[0]===o.stock_status?'selected':'')+'>'+x[1]+'</option>').join("")+'</select><button class="btn product-save" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ذخیره محصول</button>';
  if(kind==="payments"){
   if(o.status!=="submitted")return '<span class="muted">'+esc(({awaiting_receipt:"منتظر ارسال فیش مشتری",approved:"پرداخت تأیید نهایی شده",rejected:"فیش رد شده",refunded:"مسترد شده"}[o.status]||o.status))+'</span>';
-  return '<button class="btn receipt-view" data-path="'+esc(o.receipt_path||"")+'" style="margin-bottom:6px">مشاهده فیش</button><select class="field action-select" data-kind="payments" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right">'+maps.payments.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="payments" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت بررسی</button>';
+  return '<button class="btn receipt-view" data-path="'+esc(o.receipt_path||"")+'" style="margin-bottom:6px">مشاهده فیش</button><select class="field action-select" data-kind="payments" data-id="'+esc(o.id)+'" style="min-width:145px;margin:0;padding:7px;direction:rtl;text-align:right"><option value="" selected disabled>انتخاب تصمیم</option>'+maps.payments.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join("")+'</select><button class="btn save-action" data-kind="payments" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت بررسی</button>';
  }
  const options=maps[kind],col=kind==="products"?"stock_status":"status",current=o[col];
  const depositInput=kind==="reservations" ? '<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه را پیش از تأیید اولیه تعیین کنید" style="width:115px;margin:4px 0;padding:7px">' : '';
@@ -127,15 +129,17 @@ $("dataArea").addEventListener("click",async ev=>{
  const receiptButton=ev.target.closest(".receipt-view");
  if(receiptButton){
   if(!receiptButton.dataset.path){alert("تصویر فیش ثبت نشده است.");return}
+  const win=window.open("about:blank","_blank");
   const {data,error}=await db.storage.from("payment-receipts").createSignedUrl(receiptButton.dataset.path,300);
-  if(error){alert("باز کردن فیش ممکن نشد: "+error.message);return}
-  window.open(data.signedUrl,"_blank","noopener");return;
+  if(error){if(win)win.close();alert("باز کردن فیش ممکن نشد: "+error.message);return}
+  if(win)win.location.href=data.signedUrl;else window.location.href=data.signedUrl;return;
  }
  const b=ev.target.closest(".save-action");if(!b)return;
  const kind=b.dataset.kind,id=b.dataset.id;
  const sel=$("dataArea").querySelector('.action-select[data-kind="'+kind+'"][data-id="'+id+'"]');
  b.disabled=true;b.textContent="در حال ثبت…";
  if(kind==="payments"){
+  if(!sel.value){alert("ابتدا تصمیم تأیید یا رد را انتخاب کنید.");b.disabled=false;b.textContent="ثبت بررسی";return}
   const {data,error}=await db.rpc("manager_review_payment",{p_payment_id:id,p_decision:sel.value,p_note:null});
   if(error||!data?.ok){alert("ثبت بررسی فیش انجام نشد: "+(error?.message||"خطای نامشخص"));b.disabled=false;b.textContent="ثبت بررسی";return}
   await load();await stats();return;
