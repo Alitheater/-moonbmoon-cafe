@@ -54,7 +54,7 @@ input,select{display:block;width:100%;margin-top:5px;padding:12px;border:1px sol
 <label>ساعت رزرو<input id="time" type="time" step="1800" required></label>
 <label>تعداد نفرات<input id="party" type="number" min="1" max="30" value="2" required></label>
 <label>بخش یا اتاق موردنظر<select id="area"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">اتاق VIP (۸ تا ۹ نفر)</option></select></label>
-<label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select id="table"><option value="">ابتدا تاریخ، ساعت و نفرات را انتخاب کنید</option></select><div id="availabilityMessage" class="note">تاریخ، ساعت، نفرات و بخش را مشخص کنید؛ سپس بررسی میزها را بزنید.</div></label><div class="wide"><button id="checkTables" type="button">بررسی میزهای آزاد</button></div>
+<label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select id="table"><option value="">ابتدا تاریخ، ساعت و نفرات را انتخاب کنید</option></select><div id="availabilityMessage" class="note">با تکمیل یا تغییر اطلاعات، میزهای آزاد به‌صورت خودکار نمایش داده می‌شوند.</div></label>
 <div class="wide">بیعانه میز انتخابی: <span id="deposit">—</span><div id="depositNote" class="note">مبلغ بیعانه پس از تأیید اولیه مدیر برای پرداخت نمایش داده می‌شود.</div></div>
 <label class="wide">توضیحات (اختیاری)<input id="note" maxlength="1000" placeholder="در صورت نیاز توضیحی بنویسید"></label>
 </div>
@@ -156,7 +156,7 @@ async function refreshTables(){
   $("availabilityMessage").textContent="بررسی میزها انجام نشد: "+e.message;
  }
 }
-$("checkTables").addEventListener("click",refreshTables);
+// بررسی میزها به‌صورت خودکار با تغییر فیلدها انجام می‌شود.
 $("table").addEventListener("change",()=>{
  const option=$("table").selectedOptions[0],value=$("table").value;
  if(value==="manager_review"){$("deposit").textContent="پس از تخصیص میز توسط مدیر تعیین می‌شود";return}
@@ -169,7 +169,7 @@ $("reservationForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const name=$("fullName").value.trim(),phone=$("phone").value.trim(),tableId=$("table").value;
  if(!name||!phone){$("message").textContent="نام و شماره تماس را کامل وارد کنید.";return}
- if(!tableId){$("message").textContent="ابتدا یک میز آزاد انتخاب کنید یا گزینه بررسی مدیر را بزنید.";return}
+ if(!tableId){$("message").textContent="یک میز آزاد انتخاب کنید یا در صورت نبود میز، گزینه بررسی مدیر را انتخاب کنید.";return}
  const request_key=crypto.randomUUID();
  const draft={
   full_name:name,phone,requested_date:toGregorianDate($("date").value),requested_time:$("time").value,
