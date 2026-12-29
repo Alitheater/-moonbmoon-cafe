@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#111;--panel:#1b1b1b;--panel2:#242424;--text:#f7f5f0;--muted:#aaa;--gold:#d18a2b;--line:#343434}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,sans-serif}
@@ -56,6 +58,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
 .section-toggle{display:flex;align-items:center;gap:8px;background:#242424;padding:11px;border-radius:10px;font-size:13px}
 .section-toggle input{width:auto;margin:0}
 .form-message{font-size:12px;color:#f0b65f;line-height:1.8;min-height:20px}
+.delivery-map{height:280px;width:100%;margin-top:9px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#202020}.delivery-map-note{font-size:11px;color:var(--muted);line-height:1.8;margin-top:5px}.location-confirm{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:10px;border:1px solid #55452e;border-radius:10px;background:#201d18}.location-confirm input{width:auto;margin:3px 0 0;flex:0 0 auto}.takeaway-note{font-size:11px;color:#f0bd73;margin:-3px 0 10px}
 .followup{max-width:760px;margin:20px auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}.followup h2{font-size:17px;margin:0 0 8px}.followup p{font-size:12px;color:var(--muted);line-height:1.9}.followup input{width:100%;margin:6px 0 10px;padding:11px;background:#101010;color:#fff;border:1px solid #444;border-radius:9px;font:13px Vazirmatn}.followup .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.followup .result{font-size:12px;line-height:2;color:#f0b65f;margin-top:8px;white-space:pre-line}
 @media(max-width:540px){.cart-fab{bottom:12px;left:12px}.modal{padding:0}.modal-panel{border-radius:18px 18px 0 0;max-height:94dvh;padding:15px}.checkout-form{gap:8px}}
 </style>
@@ -81,7 +84,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
     <div class="checkout-form">
      <label id="orderDateField">تاریخ دریافت<input name="order_date" id="orderDate" type="date" required></label>
      <label id="orderTimeField">ساعت دریافت<input name="order_time" id="orderTime" type="time" step="1800" required></label>
-     <label id="addressField" class="wide hidden">نشانی کامل تحویل (الزامی)<textarea name="delivery_address" maxlength="1000" placeholder="خیابان، کوچه، پلاک، واحد و نشانی دقیق"></textarea><button id="getDeliveryLocation" class="cat" type="button" style="margin-top:8px">ثبت موقعیت دقیق تحویل با GPS (الزامی)</button><small id="deliveryLocationStatus" class="muted">ابتدا نشانی را وارد کنید، سپس موقعیت GPS محل تحویل را ثبت کنید.</small></label>
+     <label id="addressField" class="wide hidden">نشانی دقیق محل تحویل (الزامی)<textarea name="delivery_address" id="deliveryAddress" maxlength="1000" placeholder="شهر، خیابان، کوچه، پلاک، واحد، طبقه و نشانه دقیق"></textarea><div class="row" style="margin-top:8px"><button id="getDeliveryLocation" class="cat" type="button">ثبت موقعیت فعلی با GPS</button><button id="showDeliveryMap" class="cat" type="button">انتخاب محل دیگر روی نقشه</button></div><div id="deliveryMap" class="delivery-map hidden" aria-label="نقشه انتخاب محل تحویل"></div><div class="delivery-map-note">برای تحویل به شخص دیگر، نقطه محل گیرنده را روی نقشه لمس کنید یا نشانگر را جابه‌جا کنید؛ سپس نشانی همان محل را بنویسید.</div><small id="deliveryLocationStatus" class="muted">می‌توانید GPS را بزنید یا نقطه مقصد را روی نقشه انتخاب کنید.</small><label class="location-confirm"><input id="confirmDeliveryLocation" type="checkbox"><span>نشانی نوشته‌شده و نقطه انتخاب‌شده روی نقشه را بررسی کردم و تأیید می‌کنم محل دقیق تحویل همین است.</span></label></label>
     </div>
    </div>
    <div id="reservationFields" class="wide hidden">
@@ -109,7 +112,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
-let deliveryCoords=null,feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
+let deliveryCoords=null,deliveryMap=null,deliveryMarker=null,deliveryZone={},feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
 let arrivalRefreshTimer=null;
 let publicHours={
  business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
@@ -144,7 +147,7 @@ function renderCategories(){
 }
 function card(p){
  const photo=p.image_path?'<img class="photo" src="'+esc(p.image_path)+'" alt="'+esc(p.name)+'" loading="lazy" onerror="this.outerHTML=\'<div class=&quot;no-photo&quot;>猫</div>\'">':'<div class="no-photo">猫</div>';
- return '<article class="product">'+photo+'<div class="info"><h3 class="name">'+esc(p.name)+'</h3>'+(p.description?'<p class="desc">'+esc(p.description)+'</p>':'<p class="desc"></p>')+'<div class="bottom"><div class="price">'+money(p.price_toman)+' <span class="unit">تومان</span></div><button class="add-btn" type="button" data-add="'+esc(p.id)+'">افزودن</button></div></div></article>';
+ return '<article class="product">'+photo+'<div class="info"><h3 class="name">'+esc(p.name)+'</h3>'+(p.description?'<p class="desc">'+esc(p.description)+'</p>':'<p class="desc"></p>')+(p.takeaway_enabled===false?'<div class="takeaway-note">فقط قابل سفارش و مصرف داخل کافه · بیرون‌بر ندارد</div>':'')+'<div class="bottom"><div class="price">'+money(p.price_toman)+' <span class="unit">تومان</span></div><button class="add-btn" type="button" data-add="'+esc(p.id)+'">افزودن</button></div></div></article>';
 }
 function renderProducts(){
  const filtered=products.filter(p=>(selected==="all"||p.category_id===selected)&&(!term||(p.name+" "+(p.description||"")+" "+(p.ingredients||"")).toLocaleLowerCase().includes(term)));
@@ -157,9 +160,9 @@ function updateCart(){
  const count=entries.reduce((s,[id,x])=>s+x.quantity,0);
  $("cartCount").textContent=money(count);
  const type=$("requestType").value;
- let subtotal=0;
- const lines=entries.map(([id,x])=>{const line=x.price*x.quantity;subtotal+=line;return '<div class="cart-line"><div>'+esc(x.name)+'<br><span class="muted">'+money(x.price)+' تومان</span></div><div class="qty-tools"><button type="button" data-qty="-1" data-id="'+esc(id)+'">−</button><b>'+money(x.quantity)+'</b><button type="button" data-qty="1" data-id="'+esc(id)+'">+</button></div></div>'});
  const takeaway=type==="pickup"||type==="delivery";
+ let subtotal=0;
+ const lines=entries.map(([id,x])=>{const line=x.price*x.quantity,allowed=!takeaway||x.takeaway_enabled!==false;if(allowed)subtotal+=line;return '<div class="cart-line"><div>'+esc(x.name)+'<br><span class="muted">'+money(x.price)+' تومان</span>'+(!allowed?'<br><span class="takeaway-note">این قلم فقط داخل کافه قابل سفارش است؛ برای بیرون‌بر آن را حذف کنید.</span>':'')+'</div><div class="qty-tools"><button type="button" data-qty="-1" data-id="'+esc(id)+'">−</button><b>'+money(x.quantity)+'</b>'+(allowed?'<button type="button" data-qty="1" data-id="'+esc(id)+'">+</button>':'')+'</div></div>'});
  const packaging=takeaway?Number(feeSettings.packaging_fee_toman||0):0;
  const delivery=type==="delivery"?Number(feeSettings.delivery_fee_toman||0):0;
  const total=subtotal+packaging+delivery;
@@ -172,7 +175,7 @@ function updateCart(){
 $("content").addEventListener("click",e=>{
  const b=e.target.closest("[data-add]");if(!b)return;
  const p=products.find(x=>x.id===b.dataset.add);if(!p)return;
- if(!cart[p.id])cart[p.id]={name:p.name,price:Number(p.price_toman),quantity:0};
+ if(!cart[p.id])cart[p.id]={name:p.name,price:Number(p.price_toman),quantity:0,takeaway_enabled:p.takeaway_enabled!==false};
  cart[p.id].quantity=Math.min(20,cart[p.id].quantity+1);updateCart();
  b.textContent="اضافه شد";setTimeout(()=>{if(b.isConnected)b.textContent="افزودن"},700);
 });
@@ -182,7 +185,7 @@ $("cartLines").addEventListener("click",e=>{
  cart[id].quantity+=Number(b.dataset.qty);if(cart[id].quantity<=0)delete cart[id];updateCart();
 });
 function openCheckout(){
- $("checkoutModal").classList.add("open");deliveryCoords=null;$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید." ;updateCart();
+ $("checkoutModal").classList.add("open");deliveryCoords=null;$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="برای ارسال با پیک، GPS را ثبت کنید یا محل تحویل را روی نقشه انتخاب کنید." ;updateCart();
  const orderSlot=nextSlot("order"),reservationSlot=nextSlot("reservation");
  $("orderDate").value=orderSlot.date;
  if(!sessionStorage.getItem("moonbmoon_reservation_draft")){$("reserveDate").value=reservationSlot.date;$("reserveTime").value=reservationSlot.time;}
@@ -226,41 +229,74 @@ function syncRequestFields(){
  $("orderDateField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderTimeField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderDate").required=manualOrderSchedule;$("orderTime").required=manualOrderSchedule;
+ $("deliveryAddress").required=type==="delivery";$("confirmDeliveryLocation").required=type==="delivery";
  $("reserveDate").required=hasReservation;$("reserveTime").required=hasReservation;
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
-$("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و موقعیت تحویل را با GPS ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
+$("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و GPS یا نقطه نقشه محل تحویل را ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=a.date;$("orderTime").value=a.time;$("reserveDate").value=b.date;$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
 ["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
 
+function updateDeliveryLocationStatus(){
+ const status=$("deliveryLocationStatus");
+ if(!deliveryCoords){status.textContent="GPS را بزنید یا روی نقشه نقطه محل تحویل را انتخاب کنید.";return}
+ const lat=deliveryCoords.lat.toFixed(6),lon=deliveryCoords.lon.toFixed(6);
+ const mapUrl="https://www.google.com/maps?q="+encodeURIComponent(lat+","+lon);
+ status.innerHTML="نقطه انتخاب شد: "+lat+", "+lon+' · <a href="'+mapUrl+'" target="_blank" rel="noopener">مشاهده در Google Maps</a>';
+}
+function setDeliveryPoint(lat,lon,zoom=16){
+ deliveryCoords={lat:Number(lat),lon:Number(lon)};
+ $("confirmDeliveryLocation").checked=false;
+ $("deliveryMap").classList.remove("hidden");
+ initializeDeliveryMap();
+ if(deliveryMap){deliveryMap.setView([deliveryCoords.lat,deliveryCoords.lon],zoom);if(deliveryMarker)deliveryMarker.setLatLng([deliveryCoords.lat,deliveryCoords.lon]);else deliveryMarker=L.marker([deliveryCoords.lat,deliveryCoords.lon],{draggable:true}).addTo(deliveryMap);deliveryMarker.off("dragend").on("dragend",e=>{const p=e.target.getLatLng();deliveryCoords={lat:p.lat,lon:p.lng};$("confirmDeliveryLocation").checked=false;updateDeliveryLocationStatus();});}
+ updateDeliveryLocationStatus();
+}
+function initializeDeliveryMap(){
+ if(deliveryMap||!window.L)return;
+ const centerLat=Number(deliveryZone.center_lat),centerLon=Number(deliveryZone.center_lon);
+ const center=deliveryCoords?[deliveryCoords.lat,deliveryCoords.lon]:(Number.isFinite(centerLat)&&Number.isFinite(centerLon)&&centerLat!==0&&centerLon!==0?[centerLat,centerLon]:[38.0800,46.2919]);
+ deliveryMap=L.map("deliveryMap").setView(center,deliveryCoords?16:13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(deliveryMap);
+ deliveryMap.on("click",e=>setDeliveryPoint(e.latlng.lat,e.latlng.lng,16));
+ if(deliveryCoords){deliveryMarker=L.marker(center,{draggable:true}).addTo(deliveryMap);deliveryMarker.on("dragend",e=>{const p=e.target.getLatLng();deliveryCoords={lat:p.lat,lon:p.lng};$("confirmDeliveryLocation").checked=false;updateDeliveryLocationStatus();});}
+ setTimeout(()=>deliveryMap.invalidateSize(),150);
+}
+$("showDeliveryMap").addEventListener("click",()=>{
+ $("deliveryMap").classList.remove("hidden");
+ if(!window.L){$("deliveryLocationStatus").textContent="نقشه بارگذاری نشد؛ اینترنت را بررسی کنید یا از GPS استفاده کنید.";return}
+ initializeDeliveryMap();setTimeout(()=>deliveryMap?.invalidateSize(),100);
+});
+$("deliveryAddress").addEventListener("input",()=>{$("confirmDeliveryLocation").checked=false});
+$("confirmDeliveryLocation").addEventListener("change",()=>{if($("confirmDeliveryLocation").checked&&(!deliveryCoords||!$("deliveryAddress").value.trim())){$("confirmDeliveryLocation").checked=false;$("checkoutMessage").textContent="برای تأیید، نشانی دقیق و نقطه نقشه را ابتدا ثبت کنید.";}});
 $("getDeliveryLocation").addEventListener("click",async()=>{
  const status=$("deliveryLocationStatus");
- deliveryCoords=null;
- if(!window.isSecureContext){status.textContent="ثبت GPS فقط در نشانی امن HTTPS ممکن است. همین صفحه را با نشانی اصلی سایت باز کنید.";return}
- if(!navigator.geolocation){status.textContent="قابلیت مکان‌یابی در این مرورگر در دسترس نیست؛ صفحه را در Chrome باز کنید و مجوز مکان را فعال کنید.";return}
- status.textContent="در حال دریافت موقعیت دقیق… اگر پیام اجازه نمایش داده شد، گزینه «مجاز» را انتخاب کنید.";
+ if(!window.isSecureContext){status.textContent="ثبت GPS فقط در HTTPS ممکن است؛ می‌توانید نقطه را دستی روی نقشه انتخاب کنید.";return}
+ if(!navigator.geolocation){status.textContent="GPS در این مرورگر در دسترس نیست؛ نقطه را روی نقشه انتخاب کنید.";return}
+ status.textContent="در حال دریافت موقعیت فعلی…";
  const locate=options=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,options));
  try{
   let pos;
   try{pos=await locate({enableHighAccuracy:true,timeout:20000,maximumAge:0});}
-  catch(first){if(first.code===1)throw first;status.textContent="موقعیت دقیق دریافت نشد؛ در حال تلاش دوباره با GPS معمولی…";pos=await locate({enableHighAccuracy:false,timeout:18000,maximumAge:30000});}
-  deliveryCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};
-  const mapUrl="https://www.google.com/maps?q="+encodeURIComponent(deliveryCoords.lat+","+deliveryCoords.lon);
-  status.innerHTML="موقعیت ثبت شد؛ محدوده ۵ کیلومتری هنگام ثبت سفارش بررسی می‌شود. <a href=\""+mapUrl+"\" target=\"_blank\" rel=\"noopener\">مشاهده موقعیت روی نقشه</a>";
+  catch(first){if(first.code===1)throw first;status.textContent="تلاش دوباره با GPS معمولی…";pos=await locate({enableHighAccuracy:false,timeout:18000,maximumAge:30000});}
+  setDeliveryPoint(pos.coords.latitude,pos.coords.longitude,16);
  }catch(err){
-  deliveryCoords=null;
-  status.textContent=err.code===1?"اجازه GPS رد شده است. در تنظیمات گوشی، دسترسی مکان برای مرورگر را فعال کنید و دوباره بزنید.":err.code===2?"موقعیت مکانی پیدا نشد؛ GPS گوشی و دسترسی مکان را روشن کنید و کنار پنجره یا فضای باز دوباره تلاش کنید.":err.code===3?"دریافت موقعیت بیش از حد طول کشید؛ GPS گوشی و اینترنت را روشن کنید و دوباره تلاش کنید.":"دریافت موقعیت ناموفق بود؛ صفحه را در Chrome و با HTTPS باز کنید.";
+  status.textContent=err.code===1?"اجازه GPS رد شده است؛ مجوز مکان را فعال کنید یا نقطه را دستی روی نقشه انتخاب کنید.":err.code===2?"موقعیت پیدا نشد؛ GPS را روشن کنید یا نقطه را دستی روی نقشه انتخاب کنید.":err.code===3?"دریافت GPS زمان‌بر شد؛ دوباره تلاش کنید یا نقطه را دستی انتخاب کنید.":"GPS در دسترس نیست؛ نقطه را دستی روی نقشه انتخاب کنید.";
  }
 });
 
 $("checkoutForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const form=e.currentTarget,fd=new FormData(form),type=fd.get("request_type");
+ const takeaway=type==="pickup"||type==="delivery";
+ const blockedItems=Object.values(cart).filter(x=>x.quantity>0&&takeaway&&x.takeaway_enabled===false);
+ if(blockedItems.length){$("checkoutMessage").textContent="این اقلام فقط داخل کافه قابل سفارش‌اند: "+blockedItems.map(x=>x.name).join("، ")+"؛ آن‌ها را از سبد حذف کنید یا نوع درخواست را به رزرو میز تغییر دهید.";return}
  const items=Object.entries(cart).filter(([id,x])=>x.quantity>0).map(([product_id,x])=>({product_id,quantity:x.quantity}));
  const hasOrder=type!=="reservation",hasReservation=type==="reservation"||type==="table_preorder";
  if(hasReservation&&!String(fd.get("table_id")||"")){$("checkoutMessage").textContent="یک میز آزاد انتخاب کنید یا در صورت نبود میز، گزینه بررسی توسط مدیر مجموعه را انتخاب کنید.";return}
  if(hasOrder&&!items.length){$("checkoutMessage").textContent="برای ثبت سفارش، ابتدا محصولی به سبد اضافه کنید.";return}
  if(type==="delivery"&&!String(fd.get("delivery_address")||"").trim()){$("checkoutMessage").textContent="نشانی تحویل را وارد کنید.";return}
- if(type==="delivery"&&!deliveryCoords){$("checkoutMessage").textContent="برای بررسی محدوده ارسال، ابتدا موقعیت تحویل را با GPS ثبت کنید.";return}
+ if(type==="delivery"&&!deliveryCoords){$("checkoutMessage").textContent="برای بررسی محدوده ارسال، ابتدا GPS را ثبت یا نقطه محل تحویل را روی نقشه انتخاب کنید.";return}
+ if(type==="delivery"&&!$("confirmDeliveryLocation").checked){$("checkoutMessage").textContent="پیش از ثبت سفارش، نشانی و نقطه دقیق تحویل را تأیید کنید.";return}
  const payload={
   request_key:crypto.randomUUID(),
   source:"web",
@@ -274,6 +310,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
   delivery_lat:type==="delivery"?deliveryCoords.lat:null,
   delivery_long:type==="delivery"?deliveryCoords.lon:null,
+  delivery_location_confirmed:type==="delivery"?$("confirmDeliveryLocation").checked:false,
   final_note:String(fd.get("final_note")||"").trim()
  };
  if(hasReservation)payload.reservation={
@@ -390,11 +427,11 @@ async function load(){
  $("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
  try{
   if(!db){const lib=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");db=lib.createClient(URL,KEY)}
-  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;publicHours.closed_dates=Array.isArray(hoursData.closed_dates)?hoursData.closed_dates:[];feeSettings.delivery_fee_toman=Number(hoursData.delivery_fee_toman||0);feeSettings.packaging_fee_toman=Number(hoursData.packaging_fee_toman||0);feeSettings.minimum_order_toman=Number(hoursData.minimum_order_toman||0);updateCart();}}}catch(_){}
+  try{const hoursResponse=await fetch(API,{method:"GET"});if(hoursResponse.ok){const hoursData=await hoursResponse.json();if(hoursData.ok){publicHours.business_hours=hoursData.business_hours||publicHours.business_hours;publicHours.delivery_hours=hoursData.delivery_hours||publicHours.delivery_hours;publicHours.closed_dates=Array.isArray(hoursData.closed_dates)?hoursData.closed_dates:[];feeSettings.delivery_fee_toman=Number(hoursData.delivery_fee_toman||0);feeSettings.packaging_fee_toman=Number(hoursData.packaging_fee_toman||0);feeSettings.minimum_order_toman=Number(hoursData.minimum_order_toman||0);deliveryZone=hoursData.delivery_zone||{};updateCart();}}}catch(_){}
 
   const [cats,items]=await Promise.all([
    db.from("menu_categories").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
-   db.from("menu_products").select("id,category_id,name,description,ingredients,price_toman,image_path,sort_order").eq("is_active",true).eq("stock_status","available").order("sort_order")
+   db.from("menu_products").select("id,category_id,name,description,ingredients,price_toman,image_path,sort_order,takeaway_enabled").eq("is_active",true).eq("stock_status","available").order("sort_order")
   ]);
   if(cats.error)throw cats.error;if(items.error)throw items.error;
   categories=cats.data||[];products=items.data||[];
