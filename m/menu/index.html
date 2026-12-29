@@ -285,6 +285,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   cart={};deliveryCoords=null;updateCart();form.reset();syncRequestFields();$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید.";closeCheckout();
   const pickupTime=type==="pickup"&&result.requested_for?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(new Date(result.requested_for)):"";
   $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+(pickupTime?'<br>زمان آماده‌شدن سفارش: '+esc(pickupTime):"")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
+  checkRequestStatus();
  }catch(err){
   const messages={
    PACKAGING_FEE_NOT_CONFIGURED:"هزینه بسته‌بندی در تنظیمات مدیر ثبت نشده است.",
