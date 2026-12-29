@@ -386,22 +386,22 @@ function appendCancellationControl(info,key){
   if(info.has_linked_order && info.review_status==="pending"){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">درخواست لغو رزرو و سفارش شما ثبت شده و در انتظار تصمیم نهایی مدیر است.</div>');
   }else if(info.has_linked_order && info.review_status==="approved"){
-    const detail="لغو با تأیید مدیر انجام شده است. جریمه ۲۰٪: "+Number(info.penalty_toman||0).toLocaleString("fa-IR")+" تومان؛ مبلغ قابل عودت: "+Number(info.refund_amount_toman||0).toLocaleString("fa-IR")+" تومان.";
+    const penalty=Number(info.penalty_toman||0);const detail="لغو انجام شده است. "+(penalty===0?"بدون جریمه.":"جریمه: "+penalty.toLocaleString("fa-IR")+" تومان؛")+" مبلغ قابل عودت: "+Number(info.refund_amount_toman||0).toLocaleString("fa-IR")+" تومان.";
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">'+esc(detail)+' عودت حداکثر تا ۲۴ ساعت پس از تأیید مدیر انجام می‌شود.</div>');
   }else if(info.can_request_cancellation){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="requestReservationCancellation" class="add-btn" type="button">درخواست لغو رزرو و سفارش</button><div class="muted" style="margin-top:5px">لغو فقط با تأیید مدیر انجام می‌شود؛ در صورت تأیید، ۲۰٪ جریمه کسر و ۸۰٪ مبلغ پرداخت‌شده حداکثر تا ۲۴ ساعت عودت می‌شود.</div></div>');
+    const cancelLabel=info.free_window?"لغو رزرو و سفارش بدون جریمه":info.penalty_window?"درخواست لغو با جریمه ۲۰٪":"درخواست لغو برای بررسی مدیر";const cancelHint=info.free_window?"تا ۱۰ دقیقه نخست پس از ثبت، لغو بدون جریمه انجام می‌شود و مبلغ پرداخت‌شده حداکثر تا ۲۴ ساعت عودت می‌شود.":info.penalty_window?"درخواست در بازه ۱۰ تا ۳۰ دقیقه ثبت می‌شود؛ در صورت تأیید مدیر، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد.":"لغو با تصمیم نهایی مدیر انجام می‌شود؛ در صورت تأیید، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد."; $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="requestReservationCancellation" class="add-btn" type="button">'+cancelLabel+'</button><div class="muted" style="margin-top:5px">'+cancelHint+'</div></div>');
     $("requestReservationCancellation").onclick=async()=>{
       const btn=$("requestReservationCancellation");
-      if(!confirm("درخواست لغو رزرو و سفارش برای بررسی مدیر ارسال شود؟ لغو فقط پس از تأیید مدیر نهایی خواهد شد."))return;
+      if(!confirm(info.free_window?"رزرو و سفارش بدون جریمه لغو شوند؟":info.penalty_window?"درخواست لغو با جریمه ۲۰٪ برای تصمیم مدیر ارسال شود؟":"درخواست لغو برای تصمیم نهایی مدیر ارسال شود؟"))return;
       btn.disabled=true;btn.textContent="در حال ارسال درخواست…";
       try{
         const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"request_reservation_cancellation",request_key:key})});
         const answer=await response.json().catch(()=>({}));
         if(!response.ok||!answer.ok)throw new Error(answer.error||"CANCELLATION_REQUEST_FAILED");
-        $("followupResult").textContent="درخواست لغو برای مدیر ارسال شد. تا زمان تصمیم مدیر، رزرو و سفارش همچنان فعال هستند.";
+        if(answer.decision==="auto_cancelled_no_penalty")$("followupResult").textContent=answer.refund_deadline_at?"رزرو و سفارش بدون جریمه لغو شدند. مبلغ پرداخت‌شده باید حداکثر تا ۲۴ ساعت آینده عودت شود.":"رزرو و سفارش بدون جریمه لغو شدند؛ پرداخت تأییدشده‌ای برای عودت وجود نداشت.";else $("followupResult").textContent="درخواست لغو برای مدیر ارسال شد. تا زمان تصمیم مدیر، رزرو و سفارش همچنان فعال هستند.";
         await checkRequestStatus(true);
       }catch(err){
-        const messages={RESERVATION_IN_USE:"حساب میز باز است؛ برای درخواست لغو ابتدا باید مدیر حساب میز را تعیین تکلیف کند.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل درخواست لغو نیست.",CANCELLATION_ALREADY_APPROVED:"لغو این رزرو قبلاً تأیید شده است."};
+        const messages={RESERVATION_IN_USE:"حساب میز باز است؛ برای درخواست لغو ابتدا باید مدیر حساب میز را تعیین تکلیف کند.",PAYMENT_REVIEW_REQUIRED:"فیش پرداخت هنوز بررسی نشده است؛ ابتدا باید مدیر پرداخت را بررسی کند.",RESERVATION_NOT_CANCELLABLE:"این رزرو در وضعیت فعلی قابل درخواست لغو نیست.",CANCELLATION_ALREADY_APPROVED:"لغو این رزرو قبلاً تأیید شده است."};
         $("followupResult").textContent=messages[err.message]||"ارسال درخواست لغو انجام نشد: "+err.message;
         btn.disabled=false;btn.textContent="درخواست لغو رزرو و سفارش";
       }
