@@ -73,7 +73,7 @@ $("dataArea").addEventListener("click",async ev=>{
   const name=get("product-name").value.trim(),category_id=get("product-category").value,price=Number(get("product-price").value),prepRaw=get("product-prep").value,description=get("product-description").value.trim(),ingredients=get("product-ingredients").value.trim(),stock=$("dataArea").querySelector('.action-select[data-kind="products"][data-id="'+id+'"]').value;
   if(!name||!Number.isFinite(price)||price<0){alert("نام و قیمت معتبر وارد کنید.");return}
   productButton.disabled=true;productButton.textContent="در حال ذخیره…";
-  const {error}=await db.from("menu_products").update({name,category_id,price_toman:Math.round(price),prep_minutes:prepRaw===""?null:Number(prepRaw),description:description||null,ingredients:ingredients||null,stock_status:stock}).eq("id",id);
+  const {error}=await db.from("menu_products").update({name,category_id,price_toman:Math.round(price),prep_minutes:prepRaw===""?null:Number(prepRaw),description:description||null,ingredients:ingredients||null,stock_status:stock,is_active:stock!=="hidden"}).eq("id",id);
   if(error){alert("ذخیره نشد: "+error.message);productButton.disabled=false;productButton.textContent="ذخیره محصول";return}
   productButton.textContent="ذخیره شد";await load();await stats();return;
  }
