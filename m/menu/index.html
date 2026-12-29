@@ -319,7 +319,7 @@ async function checkRequestStatus(){
    if(result.arrival&&!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{if(document.visibilityState==="visible"&&$("trackingKey").value.trim()===key)checkRequestStatus()},120000);
    if(!result.arrival&&arrivalRefreshTimer){clearInterval(arrivalRefreshTimer);arrivalRefreshTimer=null;}
   if(!payment){
-   const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است."};
+   const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو تأیید نهایی شده است.",no_show:"رزرو به دلیل عدم حضور لغو شده است؛ بیعانه مسترد نمی‌شود."};
    const proposal=result.table_proposal;
    if(proposal){
     $("followupResult").innerHTML='<p>مدیر مجموعه برای رزرو شما میز جایگزین پیشنهاد کرده است:</p><p><strong>'+esc(proposal.table_code)+'</strong> · ظرفیت '+esc(proposal.capacity||"—")+' نفر<br>تاریخ: '+esc(proposal.requested_date)+' · ساعت: '+esc(String(proposal.requested_time||"").slice(0,5))+'<br>تعداد مهمان: '+esc(proposal.party_size)+' نفر'+(proposal.note?'<br>توضیح مدیر: '+esc(proposal.note):'')+'</p>'+(arrivalMessage?'<p><strong>'+esc(arrivalMessage)+'</strong></p>':'')+'<p>آیا این میز را تأیید می‌کنید؟</p><button id="acceptTableProposal" class="add-btn" type="button">تأیید میز پیشنهادی</button> <button id="rejectTableProposal" class="add-btn" type="button">رد پیشنهاد</button>';
