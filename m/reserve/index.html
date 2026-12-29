@@ -149,7 +149,7 @@ $("reservationForm").addEventListener("submit",async e=>{
  const draft={
   full_name:name,phone,requested_date:$("date").value,requested_time:$("time").value,
   party_size:Number($("party").value),requested_area:$("area").value,
-  table_id:tableId==="manager_review"?null:tableId,customer_note:$("note").value.trim(),
+  table_id:tableId==="manager_review"?null:tableId,table_code:tableId==="manager_review"?"بررسی مدیر":($("table").selectedOptions[0]?.textContent.split(" · ")[0]||"میز انتخابی"),customer_note:$("note").value.trim(),
   duration_minutes:mode==="reservation"?30:60
  };
  if(mode==="table_preorder"){
