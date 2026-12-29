@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<title>رزرو میز | کافه مون‌ب‌مون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111;--panel:#1b1b1b;--panel2:#242424;--text:#f7f5f0;--muted:#aaa;--gold:#d18a2b;--line:#343434}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,sans-serif;line-height:1.9}
+header{background:linear-gradient(135deg,#24211d,#151515);border-bottom:1px solid var(--line)}
+.head{max-width:900px;margin:auto;padding:20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:19px;font-weight:800}.muted{color:var(--muted);font-size:13px}
+a{color:#f0bd73}.wrap{max-width:900px;margin:auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 15px}
+h1{font-size:22px;margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,.linkbtn{font:700 14px Vazirmatn;border:1px solid var(--line);border-radius:11px;padding:12px;background:#252525;color:#eee;cursor:pointer;text-decoration:none;text-align:center}
+button.active,.primary{background:var(--gold);border-color:var(--gold);color:#171717}
+button:disabled{opacity:.55;cursor:not-allowed}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:13px;color:#ddd}
+input,select{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#101010;color:white;font:14px Vazirmatn;min-width:0}
+.wide{grid-column:1/-1}
+.note{font-size:12px;color:var(--muted);margin-top:5px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+#deposit{font-size:18px;font-weight:800;color:#f0bd73}
+#message{white-space:pre-line;font-size:13px;color:#ddd;margin-top:12px}
+.success{border-color:#426b4c}
+@media(max-width:600px){.wrap{padding:12px}.card{padding:14px}.fields{grid-template-columns:1fr}.wide{grid-column:auto}.mode{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="head"><div><div class="brand">猫 کافه مون‌ب‌مون</div><div class="muted">سامانه مستقل رزرو میز</div></div><a href="/m/menu/" class="linkbtn">بازگشت به منو</a></div></header>
+<main class="wrap">
+<section class="card">
+<h1>رزرو میز</h1>
+<div class="muted">ابتدا نوع رزرو را انتخاب کنید. در هر دو مسیر، میز آزاد و مبلغ بیعانه پیش از ثبت درخواست نمایش داده می‌شود.</div>
+<div class="mode" style="margin-top:15px">
+<button id="noOrderMode" class="active" type="button">رزرو میز بدون سفارش</button>
+<button id="withOrderMode" type="button">رزرو میز همراه سفارش</button>
+</div>
+</section>
+<section class="card">
+<h2>اطلاعات رزرو</h2>
+<form id="reservationForm">
+<div class="fields">
+<label>نام و نام خانوادگی<input id="fullName" maxlength="120" autocomplete="name" required></label>
+<label>شماره تماس<input id="phone" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx" required></label>
+<label>تاریخ رزرو<input id="date" type="date" required></label>
+<label>ساعت رزرو<input id="time" type="time" step="1800" required></label>
+<label>تعداد نفرات<input id="party" type="number" min="1" max="30" value="2" required></label>
+<label>بخش موردنظر<select id="area"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">VIP</option></select></label>
+<label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select id="table"><option value="">ابتدا تاریخ، ساعت و نفرات را انتخاب کنید</option></select><div id="availabilityMessage" class="note">پس از انتخاب زمان، میزهای آزاد و بیعانه آن‌ها نمایش داده می‌شود.</div></label>
+<div class="wide">بیعانه میز انتخابی: <span id="deposit">—</span><div id="depositNote" class="note">مبلغ بیعانه پس از تأیید اولیه مدیر برای پرداخت نمایش داده می‌شود.</div></div>
+<label class="wide">توضیحات (اختیاری)<input id="note" maxlength="1000" placeholder="در صورت نیاز توضیحی بنویسید"></label>
+</div>
+<div class="actions">
+<button id="continue" class="primary" type="submit">ثبت رزرو بدون سفارش</button>
+<button id="back" type="button" class="hidden">بازگشت</button>
+</div>
+<div id="message" role="status" aria-live="polite"></div>
+</form>
+</section>
+<section class="card">
+<h2>مراحل پرداخت و پیگیری</h2>
+<div class="muted">ابتدا درخواست رزرو برای مدیر ارسال می‌شود. پس از تأیید اولیه، مبلغ قابل پرداخت و اطلاعات واریز نمایش داده می‌شود؛ سپس تصویر فیش را در بخش پیگیری ارسال می‌کنید. رزرو پس از بررسی فیش توسط مدیر نهایی می‌شود.</div>
+<div class="note" style="margin-top:8px">مهلت حضور پس از ساعت رزرو ۳۰ دقیقه است. پس از پایان مهلت، نگه‌داشتن یا لغو رزرو با تصمیم مدیر انجام می‌شود؛ در صورت لغو به علت عدم حضور، بیعانه مسترد نمی‌شود.</div>
+</section>
+</main>
+<script>
+(async()=>{
+const API="https://lwupavsbgymdzxfgkpgk.supabase.co/functions/v1/moonbmoon-public-orders";
+const $=id=>document.getElementById(id);
+let mode="reservation",requestSeq=0;
+const money=v=>Number(v||0).toLocaleString("fa-IR")+" تومان";
+const tehranNow=()=>{
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return {date:p.year+"-"+p.month+"-"+p.day,hour:Number(p.hour),minute:Number(p.minute)};
+};
+const nextSlot=()=>{
+ const now=tehranNow(),[y,m,d]=now.date.split("-").map(Number);
+ let date=new Date(Date.UTC(y,m-1,d));
+ for(let n=0;n<15;n++){
+  const day=date.toISOString().slice(0,10),dow=date.getUTCDay();
+  const open=dow===5?17*60:12*60+30,close=24*60;
+  let mins=n===0?Math.max(open,now.hour*60+now.minute):open;
+  mins=Math.ceil(mins/30)*30;
+  if(mins+30<=close){
+   const h=Math.floor(mins/60),mi=mins%60;
+   return {date:day,time:String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")};
+  }
+  date=new Date(date.getTime()+86400000);
+ }
+ return {date:now.date,time:"18:00"};
+};
+function setMode(next){
+ mode=next;
+ $("noOrderMode").classList.toggle("active",mode==="reservation");
+ $("withOrderMode").classList.toggle("active",mode==="table_preorder");
+ $("continue").textContent=mode==="reservation"?"ثبت رزرو بدون سفارش":"انتخاب میز و ادامه به منو";
+ $("depositNote").textContent=mode==="reservation"
+ ? "در رزرو بدون سفارش، بیعانه هزینه استفاده از میز برای ۳۰ دقیقه اولیه است و در صورت نداشتن سفارش عودت ندارد."
+ : "در رزرو همراه سفارش، بیعانه و مبلغ سفارش با هم پرداخت می‌شوند؛ بیعانه در تسویه نهایی از حساب کسر می‌شود.";
+ refreshTables();
+}
+async function refreshTables(){
+ const seq=++requestSeq, date=$("date").value,time=$("time").value,party=Number($("party").value),area=$("area").value;
+ $("table").disabled=true;$("table").innerHTML='<option value="">در حال بررسی میزها…</option>';
+ $("deposit").textContent="—";
+ if(!date||!time||!Number.isInteger(party)||party<1||party>30){$("availabilityMessage").textContent="تاریخ، ساعت و تعداد نفرات معتبر را وارد کنید.";return}
+ try{
+  const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:mode==="reservation"?30:60})});
+  const result=await response.json().catch(()=>({}));
+  if(seq!==requestSeq)return;
+  if(!response.ok||!result.ok)throw new Error(result.error||"AVAILABILITY_UNAVAILABLE");
+  const tables=result.tables||[];
+  if(!tables.length){
+   $("table").innerHTML='<option value="">میز آزاد مناسب موجود نیست</option><option value="manager_review">ثبت درخواست برای بررسی مدیر</option>';
+   $("availabilityMessage").textContent="میز آزاد مناسب پیدا نشد؛ می‌توانید درخواست را برای پیشنهاد میز جایگزین به مدیر بفرستید.";
+  }else{
+   $("table").innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+t.id+'" data-deposit="'+Number(t.deposit_toman||0)+'">'+t.table_code+' · ظرفیت '+t.capacity+' نفر · بیعانه '+money(t.deposit_toman)+'</option>').join("");
+   $("availabilityMessage").textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
+  }
+  $("table").disabled=false;
+ }catch(e){
+  if(seq!==requestSeq)return;
+  $("table").innerHTML='<option value="">بررسی میزها ناموفق بود</option>';
+  $("availabilityMessage").textContent="بررسی میزها انجام نشد: "+e.message;
+ }
+}
+$("table").addEventListener("change",()=>{
+ const option=$("table").selectedOptions[0],value=$("table").value;
+ if(value==="manager_review"){$("deposit").textContent="پس از تخصیص میز توسط مدیر تعیین می‌شود";return}
+ $("deposit").textContent=value?money(option?.dataset.deposit):"—";
+});
+["date","time","party","area"].forEach(id=>$(id).addEventListener("change",refreshTables));
+$("noOrderMode").onclick=()=>setMode("reservation");
+$("withOrderMode").onclick=()=>setMode("table_preorder");
+$("reservationForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const name=$("fullName").value.trim(),phone=$("phone").value.trim(),tableId=$("table").value;
+ if(!name||!phone){$("message").textContent="نام و شماره تماس را کامل وارد کنید.";return}
+ if(!tableId){$("message").textContent="ابتدا یک میز آزاد انتخاب کنید یا گزینه بررسی مدیر را بزنید.";return}
+ const request_key=crypto.randomUUID();
+ const draft={
+  full_name:name,phone,requested_date:$("date").value,requested_time:$("time").value,
+  party_size:Number($("party").value),requested_area:$("area").value,
+  table_id:tableId==="manager_review"?null:tableId,customer_note:$("note").value.trim(),
+  duration_minutes:mode==="reservation"?30:60
+ };
+ if(mode==="table_preorder"){
+  try{sessionStorage.setItem("moonbmoon_reservation_draft",JSON.stringify(draft));}
+  catch(_){$("message").textContent="ذخیره موقت اطلاعات در مرورگر ممکن نشد؛ لطفاً تنظیمات مرورگر را بررسی کنید.";return}
+  location.href="/m/menu/?reserve_with_order=1";
+  return;
+ }
+ const button=$("continue");button.disabled=true;button.textContent="در حال ثبت درخواست…";
+ $("message").textContent="درخواست رزرو در حال ارسال است؛ لطفاً صفحه را نبندید.";
+ try{
+  const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+   request_key,source:"web",
+   customer:{full_name:name,phone},
+   reservation:{
+    table_id:draft.table_id,requested_date:draft.requested_date,requested_time:draft.requested_time,
+    party_size:draft.party_size,requested_area:draft.requested_area,duration_minutes:30,customer_note:draft.customer_note
+   }
+  })});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||"ثبت رزرو انجام نشد.");
+  $("message").textContent="درخواست رزرو ثبت شد. کد پیگیری: "+request_key+"\nپس از تأیید اولیه مدیر، مبلغ بیعانه و اطلاعات واریز در بخش پیگیری نمایش داده می‌شود.";
+  $("message").insertAdjacentHTML("beforeend",'<div class="actions"><a class="linkbtn primary" href="/m/menu/?tracking='+encodeURIComponent(request_key)+'">پیگیری رزرو و ارسال فیش</a></div>');
+  $("reservationForm").reset();$("deposit").textContent="—";$("table").innerHTML='<option value="">ابتدا تاریخ، ساعت و نفرات را انتخاب کنید</option>';
+ }catch(err){$("message").textContent="ثبت رزرو ناموفق بود: "+err.message}
+ finally{button.disabled=false;button.textContent="ثبت رزرو بدون سفارش"}
+});
+const slot=nextSlot();$("date").value=slot.date;$("time").value=slot.time;$("date").min=tehranNow().date;
+setMode("reservation");
+})();
+</script>
+</body></html>
