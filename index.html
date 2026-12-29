@@ -347,7 +347,7 @@ $("dataArea").addEventListener("click",async ev=>{
   if(!window.confirm(question))return;
   cancellationDecision.disabled=true;cancellationDecision.textContent="در حال ثبت تصمیم…";
   const {data,error}=await db.rpc("manager_review_reservation_cancellation",{p_reservation_id:id,p_approve:approve,p_note:note});
-  if(error||!data?.ok){const messages={NO_PENDING_CANCELLATION_REQUEST:"درخواست لغو فعالی برای این رزرو وجود ندارد.",RESERVATION_IN_USE:"ابتدا حساب باز میز را تعیین تکلیف کنید.",ORDER_NOT_CANCELLABLE:"سفارش در وضعیت فعلی قابل لغو نیست."};alert("ثبت تصمیم مدیر ناموفق بود: "+(messages[error?.message]||error?.message||"خطای نامشخص"));cancellationDecision.disabled=false;cancellationDecision.textContent=approve?"تأیید لغو · کسر ۲۰٪ جریمه و عودت ۸۰٪":"رد درخواست لغو";return}
+  if(error||!data?.ok){const messages={NO_PENDING_CANCELLATION_REQUEST:"درخواست لغو فعالی برای این رزرو وجود ندارد.",RESERVATION_IN_USE:"ابتدا حساب باز میز را تعیین تکلیف کنید.",ORDER_NOT_CANCELLABLE:"سفارش در وضعیت فعلی قابل لغو نیست.",PAYMENT_REVIEW_REQUIRED:"ابتدا فیش پرداخت مرتبط را از بخش پرداخت‌ها بررسی و تأیید یا رد کنید؛ سپس تصمیم لغو را ثبت کنید."};alert("ثبت تصمیم مدیر ناموفق بود: "+(messages[error?.message]||error?.message||"خطای نامشخص"));cancellationDecision.disabled=false;cancellationDecision.textContent=approve?"تأیید لغو · کسر ۲۰٪ جریمه و عودت ۸۰٪":"رد درخواست لغو";return}
   if(approve)alert("لغو تأیید شد. مبلغ پرداخت‌شده: "+fmt(data.paid_total_toman)+" تومان؛ جریمه ۲۰٪: "+fmt(data.penalty_toman)+" تومان؛ مبلغ عودت: "+fmt(data.refund_toman)+" تومان. مهلت عودت: "+tehranTime(data.refund_deadline_at));
   else alert("درخواست لغو رد شد؛ رزرو و سفارش فعال باقی ماندند.");
   await load();await stats();return;
