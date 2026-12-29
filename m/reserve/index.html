@@ -146,7 +146,7 @@ async function refreshTables(){
    $("table").innerHTML='<option value="">میز آزاد مناسب موجود نیست</option><option value="manager_review">ثبت درخواست برای بررسی مدیر</option>';
    $("availabilityMessage").textContent="میز آزاد مناسب پیدا نشد؛ می‌توانید درخواست را برای پیشنهاد میز جایگزین به مدیر بفرستید.";
   }else{
-   $("table").innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'" data-deposit="'+Number(t.deposit_toman||0)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+money(t.deposit_toman)+'</option>').join("");
+   $("table").innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'" data-deposit="'+Number(t.deposit_toman||0)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+money(t.deposit_toman)+'</option>').join("")+'<option value="manager_review">انتخاب میز توسط مدیر مجموعه</option>';
    $("availabilityMessage").textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
   }
   $("table").disabled=false;
