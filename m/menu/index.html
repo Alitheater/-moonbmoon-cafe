@@ -13,7 +13,7 @@
 :root{color-scheme:dark;--bg:#111;--panel:#1b1b1b;--panel2:#242424;--text:#f7f5f0;--muted:#aaa;--gold:#d18a2b;--line:#343434}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,sans-serif}
 header{background:linear-gradient(135deg,#24211d,#151515);border-bottom:1px solid var(--line)}
-.head{max-width:1120px;margin:auto;padding:25px 20px 20px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.head-actions{display:flex;align-items:center;gap:8px}.head{max-width:1120px;margin:auto;padding:25px 20px 20px;display:flex;align-items:center;justify-content:space-between;gap:15px}
 .brand{display:flex;align-items:center;gap:13px}.logo{width:54px;height:54px;border:1px solid var(--gold);border-radius:18px;display:grid;place-items:center;color:#f0b65f;font-size:26px}
 h1{font-size:23px;margin:0 0 3px}.sub{color:var(--muted);font-size:13px}.tag{border:1px solid #5b462a;color:#e5b46e;border-radius:30px;padding:7px 12px;font-size:12px;white-space:nowrap}
 main{max-width:1120px;margin:auto;padding:20px}
@@ -61,7 +61,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
 </style>
 </head>
 <body>
-<header><div class="head"><div class="brand"><div class="logo">猫</div><div><h1>کافه مون‌ب‌مون</h1><div class="sub">منوی دیجیتال</div></div></div><div class="tag">منوی به‌روز کافه</div></div></header>
+<header><div class="head"><div class="brand"><div class="logo">猫</div><div><h1>کافه مون‌ب‌مون</h1><div class="sub">منوی دیجیتال</div></div></div><div class="head-actions"><a class="tag" href="/m/reserve/">رزرو میز</a><div class="tag">منوی به‌روز کافه</div></div></div></header>
 <main>
 <div class="tools"><input id="search" class="search" type="search" placeholder="جست‌وجو در منو…" aria-label="جست‌وجو در منو"></div>
 <nav id="categories" class="categories" aria-label="دسته‌بندی محصولات"></nav>
@@ -184,8 +184,9 @@ $("cartLines").addEventListener("click",e=>{
 function openCheckout(){
  $("checkoutModal").classList.add("open");deliveryCoords=null;$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید." ;updateCart();
  const orderSlot=nextSlot("order"),reservationSlot=nextSlot("reservation");
- $("orderDate").value=orderSlot.date;$("reserveDate").value=reservationSlot.date;
- $("orderTime").value=orderSlot.time;$("reserveTime").value=reservationSlot.time;
+ $("orderDate").value=orderSlot.date;
+ if(!sessionStorage.getItem("moonbmoon_reservation_draft")){$("reserveDate").value=reservationSlot.date;$("reserveTime").value=reservationSlot.time;}
+ $("orderTime").value=orderSlot.time;
  $("orderDate").min=tehranParts().date;$("reserveDate").min=tehranParts().date;
  $("checkoutMessage").textContent="";
 }
@@ -200,7 +201,7 @@ async function refreshReservationTables(){
  select.innerHTML='<option value="">در حال بررسی میزهای آزاد…</option>';select.disabled=true;
  if(!date||!time||!Number.isInteger(party)||party<1||party>30){message.textContent="تاریخ، ساعت و تعداد نفرات معتبر را وارد کنید.";return}
  try{
-  const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:60})});
+  const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:$("requestType").value==="reservation"?30:60})});
   const result=await response.json().catch(()=>({}));
   if(request!==tableAvailabilityRequest)return;
   if(!response.ok||!result.ok)throw new Error(result.error||"AVAILABILITY_UNAVAILABLE");
@@ -221,7 +222,7 @@ function syncRequestFields(){
  $("orderFields").classList.toggle("hidden",!hasOrder);
  $("reservationFields").classList.toggle("hidden",!hasReservation);
  $("addressField").classList.toggle("hidden",type!=="delivery");
- const manualOrderSchedule=hasOrder&&type!=="pickup";
+ const manualOrderSchedule=type==="delivery";
  $("orderDateField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderTimeField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderDate").required=manualOrderSchedule;$("orderTime").required=manualOrderSchedule;
@@ -261,8 +262,8 @@ $("checkoutForm").addEventListener("submit",async e=>{
  };
  if(hasOrder)payload.order={
   order_type:type,
-  requested_date:type==="pickup"?null:String(fd.get("order_date")),
-  requested_time:type==="pickup"?null:String(fd.get("order_time")),
+  requested_date:type==="pickup"?null:type==="table_preorder"?String(fd.get("reserve_date")):String(fd.get("order_date")),
+  requested_time:type==="pickup"?null:type==="table_preorder"?String(fd.get("reserve_time")):String(fd.get("order_time")),
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
   delivery_lat:type==="delivery"?deliveryCoords.lat:null,
   delivery_long:type==="delivery"?deliveryCoords.lon:null,
@@ -274,7 +275,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   requested_time:String(fd.get("reserve_time")),
   party_size:Number(fd.get("party_size")),
   requested_area:String(fd.get("requested_area")),
-  duration_minutes:60,
+  duration_minutes:type==="reservation"?30:60,
   customer_note:String(fd.get("final_note")||"").trim()
  };
  const btn=$("submitRequest");btn.disabled=true;btn.textContent="در حال ثبت…";$("checkoutMessage").textContent="درخواست در حال ارسال است؛ لطفاً صفحه را نبندید.";
@@ -282,7 +283,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"ثبت درخواست انجام نشد.");
-  cart={};deliveryCoords=null;updateCart();form.reset();syncRequestFields();$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید.";closeCheckout();
+  cart={};deliveryCoords=null;sessionStorage.removeItem("moonbmoon_reservation_draft");updateCart();form.reset();syncRequestFields();$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی را وارد و موقعیت تحویل را با GPS ثبت کنید.";closeCheckout();
   const pickupTime=type==="pickup"&&result.requested_for?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(new Date(result.requested_for)):"";
   $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+(pickupTime?'<br>زمان آماده‌شدن سفارش: '+esc(pickupTime):"")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
   checkRequestStatus();
@@ -385,6 +386,41 @@ async function load(){
 }
 $("search").addEventListener("input",e=>{term=e.target.value.trim().toLocaleLowerCase();renderProducts()});
 syncRequestFields();updateCart();await load();
+const params=new URLSearchParams(location.search);
+const draftRaw=sessionStorage.getItem("moonbmoon_reservation_draft");
+if(draftRaw){
+ try{
+  const draft=JSON.parse(draftRaw);
+  $("requestType").value="table_preorder";syncRequestFields();
+  document.querySelector('[name="full_name"]').value=draft.full_name||"";
+  document.querySelector('[name="phone"]').value=draft.phone||"";
+  $("reserveDate").value=draft.requested_date||"";
+  $("reserveTime").value=draft.requested_time||"";
+  $("orderDate").value=draft.requested_date||"";
+  $("orderTime").value=draft.requested_time||"";
+  $("reservationParty").value=String(draft.party_size||2);
+  $("reservationArea").value=draft.requested_area||"indoor";
+  $("finalNote").value=draft.customer_note||"";
+  await refreshReservationTables();
+  $("reservationTable").value=draft.table_id||"manager_review";
+  const banner=document.createElement("div");
+  banner.className="status";
+  banner.textContent="رزرو شما ابتدا ثبت شده است: "+(draft.table_code||"میز انتخابی")+" · ظرفیت "+draft.party_size+" نفر. اکنون محصولات را به سبد اضافه کنید؛ سپس از سبد، سفارش را همراه همین رزرو ثبت کنید.";
+  $("content").prepend(banner);
+ }catch(e){
+  sessionStorage.removeItem("moonbmoon_reservation_draft");
+  const banner=document.createElement("div");
+  banner.className="status";
+  banner.textContent="اطلاعات موقت رزرو قابل بازیابی نبود؛ لطفاً از صفحه رزرو دوباره شروع کنید.";
+  $("content").prepend(banner);
+ }
+}
+const tracking=params.get("tracking");
+if(tracking){
+ $("trackingKey").value=tracking;
+ $("checkTracking").click();
+ document.querySelector(".followup")?.scrollIntoView({behavior:"smooth",block:"start"});
+}
 })();
 </script>
 </body></html>
