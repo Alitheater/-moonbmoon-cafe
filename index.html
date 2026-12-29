@@ -81,7 +81,8 @@ $("dataArea").addEventListener("click",async ev=>{
  const kind=b.dataset.kind,id=b.dataset.id,col=kind==="products"?"stock_status":"status";
  const sel=$("dataArea").querySelector('.action-select[data-kind="'+kind+'"][data-id="'+id+'"]');
  b.disabled=true;b.textContent="در حال ثبت…";
- const {error}=await db.from(configs[kind].table).update({[col]:sel.value}).eq("id",id);
+ const changes=kind==="products"?{stock_status:sel.value,is_active:sel.value!=="hidden"}:{[col]:sel.value};
+ const {error}=await db.from(configs[kind].table).update(changes).eq("id",id);
  if(error){alert("ثبت نشد: "+error.message);b.disabled=false;b.textContent="ثبت تغییر";return}
  b.textContent="ثبت شد";await load();await stats();
 });
