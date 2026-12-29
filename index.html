@@ -93,9 +93,9 @@ async function loadSettings(){
   rows.push({setting_key:"business_hours",setting_value:{saturday_thursday:{open:times.business_week_open,close:times.business_week_close},friday:{open:times.business_friday_open,close:times.business_friday_close}},updated_by:userId,updated_at:now});
   rows.push({setting_key:"delivery_hours",setting_value:{saturday_thursday:{open:times.delivery_week_open,close:times.delivery_week_close},friday:{open:times.delivery_friday_open,close:times.delivery_friday_close}},updated_by:userId,updated_at:now});
   rows.push({setting_key:"delivery_zone",setting_value:{...zone,radius_km:radius,center_lat,center_lon,manager_adjustable:true},updated_by:userId,updated_at:now});
-  const closedRaw=String(fd.get("closed_dates")||"").split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);
+  const closedRaw=String(fd.get("closed_dates")||"").split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
   const closedUnique=[...new Set(closedRaw)];
-  if(closedUnique.some(d=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)||Number.isNaN(Date.parse(d+"T12:00:00Z")))){ $("settingsMessage").textContent="تاریخ تعطیلی باید با قالب YYYY-MM-DD وارد شود.";return}
+  if(closedUnique.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(Date.parse(d+"T12:00:00Z")))){ $("settingsMessage").textContent="تاریخ تعطیلی باید با قالب YYYY-MM-DD وارد شود.";return}
   rows.push({setting_key:"closed_dates",setting_value:closedUnique,updated_by:userId,updated_at:now});
   const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="در حال ذخیره…";
   const {error:saveError}=await db.from("cafe_settings").upsert(rows,{onConflict:"setting_key"});
