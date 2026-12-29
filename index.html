@@ -111,8 +111,11 @@ async function updateTabBadges(){
   db.from("reservations").select("id",{count:"exact",head:true}).in("status",["pending","urgent_review","payment_submitted"]),
   db.from("orders").select("id",{count:"exact",head:true}).in("status",["pending","payment_submitted"])
  ]);
- $("reservationsBadge").textContent=rr.error?"":String(rr.count||"");
- $("ordersBadge").textContent=or.error?"":String(or.count||"");
+ const total=(rr.count||0)+(or.count||0);
+ $("dashboardBadge").textContent=rr.error||or.error?"":String(total||"");
+ const rc=$("reservationColumnCount"),oc=$("ordersColumnCount");
+ if(rc)rc.dataset.pending=rr.error?"":String(rr.count||0);
+ if(oc)oc.dataset.pending=or.error?"":String(or.count||0);
 }
 async function stats(){for(const [t,id] of [["reservations","reservationsCount"],["orders","ordersCount"],["customers","customersCount"],["menu_products","productsCount"]]){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});$(id).textContent=error?"—":fmt(count||0)}await updateTabBadges()}
 
