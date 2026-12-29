@@ -98,7 +98,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
   </form>
  </div>
 </div>
-<section class="followup"><h2>پیگیری درخواست و ارسال فیش واریزی</h2><p>پس از تأیید اولیه رزرو یا سفارش توسط مدیریت، کد پیگیری را وارد کنید تا مبلغ قابل پرداخت و امکان ارسال تصویر فیش نمایش داده شود. کد پیگیری را نگه دارید.</p><div class="row"><input id="trackingKey" type="text" inputmode="text" autocomplete="off" placeholder="کد پیگیری دریافتی هنگام ثبت درخواست" aria-label="کد پیگیری"><button id="checkTracking" class="add-btn" type="button">بررسی وضعیت</button></div><div id="followupResult" class="result"></div><div id="receiptPanel" class="hidden"><label style="display:block;font-size:12px;margin:10px 0 5px">تصویر فیش واریزی (JPG، PNG یا WebP؛ حداکثر ۵ مگابایت)<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="sendReceipt" class="add-btn" type="button">ارسال تصویر فیش</button></div></section><footer>کافه مون‌ب‌مون · تبریز</footer>
+<section class="followup"><h2>پیگیری درخواست و ارسال فیش واریزی</h2><p>برای پیگیری رزرو یا سفارش، مشاهده پیشنهاد میز جایگزین و پس از تأیید اولیه مشاهده مبلغ پرداخت و ارسال فیش، کد پیگیری را وارد کنید. کد پیگیری را نگه دارید.</p><div class="row"><input id="trackingKey" type="text" inputmode="text" autocomplete="off" placeholder="کد پیگیری دریافتی هنگام ثبت درخواست" aria-label="کد پیگیری"><button id="checkTracking" class="add-btn" type="button">بررسی وضعیت</button></div><div id="followupResult" class="result"></div><div id="receiptPanel" class="hidden"><label style="display:block;font-size:12px;margin:10px 0 5px">تصویر فیش واریزی (JPG، PNG یا WebP؛ حداکثر ۵ مگابایت)<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="sendReceipt" class="add-btn" type="button">ارسال تصویر فیش</button></div></section><footer>کافه مون‌ب‌مون · تبریز</footer>
 <script>
 (async function(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
@@ -187,9 +187,9 @@ let tableAvailabilityRequest=0;
 async function refreshReservationTables(){
  const select=$("reservationTable"),message=$("tableAvailabilityMessage");
  const date=$("reserveDate").value,time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
+ const request=++tableAvailabilityRequest;
  select.innerHTML='<option value="">در حال بررسی میزهای آزاد…</option>';select.disabled=true;
  if(!date||!time||!Number.isInteger(party)||party<1||party>30){message.textContent="تاریخ، ساعت و تعداد نفرات معتبر را وارد کنید.";return}
- const request=++tableAvailabilityRequest;
  try{
   const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability",date,time,party_size:party,area,duration_minutes:60})});
   const result=await response.json().catch(()=>({}));
@@ -271,7 +271,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"ثبت درخواست انجام نشد.");
   cart={};updateCart();form.reset();syncRequestFields();closeCheckout();
-  $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>پس از تأیید اولیه مدیریت، از بخش «پیگیری درخواست و ارسال فیش» استفاده کنید.</div>';
+  $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
  }catch(err){
   const messages={
    DELIVERY_FEES_NOT_CONFIGURED:"هزینه ارسال و بسته‌بندی هنوز در پنل مدیریت تنظیم نشده است. لطفاً فعلاً روش بیرون‌بر را انتخاب کنید.",
