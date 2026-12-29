@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<meta name="description" content="منوی دیجیتال کافه مون‌ب‌مون">
+<title>منوی کافه مون‌ب‌مون</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111;--panel:#1b1b1b;--panel2:#242424;--text:#f7f5f0;--muted:#aaa;--gold:#d18a2b;--line:#343434}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,sans-serif}
+header{background:linear-gradient(135deg,#24211d,#151515);border-bottom:1px solid var(--line)}
+.head{max-width:1120px;margin:auto;padding:25px 20px 20px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.brand{display:flex;align-items:center;gap:13px}.logo{width:54px;height:54px;border:1px solid var(--gold);border-radius:18px;display:grid;place-items:center;color:#f0b65f;font-size:26px}
+h1{font-size:23px;margin:0 0 3px}.sub{color:var(--muted);font-size:13px}.tag{border:1px solid #5b462a;color:#e5b46e;border-radius:30px;padding:7px 12px;font-size:12px;white-space:nowrap}
+main{max-width:1120px;margin:auto;padding:20px}
+.tools{display:flex;gap:12px;align-items:center;margin-bottom:16px}.search{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:white;font:inherit;padding:12px 14px;outline:none}.search:focus{border-color:var(--gold)}
+.categories{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:thin}.cat{white-space:nowrap;border:1px solid var(--line);background:#202020;color:#eee;border-radius:24px;padding:9px 15px;font:500 13px Vazirmatn;cursor:pointer}.cat.active{background:#4b351b;border-color:var(--gold);color:#ffd08b}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--muted);text-align:center;line-height:2}
+.group{margin:20px 0 27px}.group h2{font-size:18px;margin:0 0 13px;padding-right:10px;border-right:3px solid var(--gold)}
+.products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.product{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.photo{width:100%;aspect-ratio:16/10;background:#292929;display:block;object-fit:cover}.no-photo{aspect-ratio:16/10;display:grid;place-items:center;background:linear-gradient(135deg,#29251f,#1c1c1c);color:#92734b;font-size:32px}
+.info{padding:13px 14px 15px}.name{font-size:15px;font-weight:700;margin:0 0 6px}.desc{font-size:12px;color:var(--muted);line-height:1.9;min-height:22px;margin:0 0 10px}.bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}.price{color:#f0b65f;font-size:14px;font-weight:800;white-space:nowrap}.unit{font-size:10px;color:var(--muted);font-weight:400}
+footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px}
+.hidden{display:none!important}
+@media(max-width:850px){.products{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.head{padding:19px 14px}.logo{width:46px;height:46px;border-radius:15px}.brand{gap:10px}h1{font-size:19px}.tag{font-size:10px;padding:6px 9px}main{padding:14px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.info{padding:10px}.name{font-size:13px}.desc{font-size:11px;line-height:1.7}.price{font-size:12px}.group h2{font-size:16px}}
+@media(max-width:350px){.products{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="brand"><div class="logo">猫</div><div><h1>کافه مون‌ب‌مون</h1><div class="sub">منوی دیجیتال</div></div></div><div class="tag">منوی به‌روز کافه</div></div></header>
+<main>
+<div class="tools"><input id="search" class="search" type="search" placeholder="جست‌وجو در منو…" aria-label="جست‌وجو در منو"></div>
+<nav id="categories" class="categories" aria-label="دسته‌بندی محصولات"></nav>
+<div id="content"><div class="status">در حال دریافت منوی کافه…</div></div>
+</main>
+<footer>کافه مون‌ب‌مون · تبریز</footer>
+<script>
+(async function(){
+const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
+const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>Number(v||0).toLocaleString("fa-IR");
+let db,categories=[],products=[],selected="all",term="";
+function showError(message){$("content").innerHTML='<div class="status">دریافت منو با مشکل روبه‌رو شد.<br>'+esc(message)+'<br><button class="cat" id="retry">تلاش دوباره</button></div>';const b=$("retry");if(b)b.onclick=load}
+function renderCategories(){
+const shown=categories.filter(c=>products.some(p=>p.category_id===c.id));
+$("categories").innerHTML='<button class="cat '+(selected==="all"?"active":"")+'" data-cat="all">همه</button>'+shown.map(c=>'<button class="cat '+(selected===c.id?"active":"")+'" data-cat="'+esc(c.id)+'">'+esc(c.name)+'</button>').join("");
+$("categories").querySelectorAll("button").forEach(b=>b.onclick=()=>{selected=b.dataset.cat;renderCategories();renderProducts()});
+}
+function card(p){
+const photo=p.image_path?'<img class="photo" src="'+esc(p.image_path)+'" alt="'+esc(p.name)+'" loading="lazy" onerror="this.outerHTML=\'<div class=&quot;no-photo&quot;>猫</div>\'">':'<div class="no-photo">猫</div>';
+return '<article class="product">'+photo+'<div class="info"><h3 class="name">'+esc(p.name)+'</h3>'+(p.description?'<p class="desc">'+esc(p.description)+'</p>':'<p class="desc"></p>')+'<div class="bottom"><div class="price">'+money(p.price_toman)+' <span class="unit">تومان</span></div></div></div></article>';
+}
+function renderProducts(){
+const filtered=products.filter(p=>(selected==="all"||p.category_id===selected)&&(!term||(p.name+" "+(p.description||"")+" "+(p.ingredients||"")).toLocaleLowerCase().includes(term)));
+if(!filtered.length){$("content").innerHTML='<div class="status">'+(products.length?"موردی با این جست‌وجو پیدا نشد.":"منو در حال آماده‌سازی است؛ به‌زودی محصولات در این بخش نمایش داده می‌شوند.")+'</div>';return}
+const groups=(selected==="all"?categories.filter(c=>filtered.some(p=>p.category_id===c.id)):[categories.find(c=>c.id===selected)].filter(Boolean));
+$("content").innerHTML=groups.map(c=>{const list=filtered.filter(p=>p.category_id===c.id);return list.length?'<section class="group"><h2>'+esc(c.name)+'</h2><div class="products">'+list.map(card).join("")+'</div></section>':""}).join("");
+}
+async function load(){
+$("content").innerHTML='<div class="status">در حال دریافت منوی کافه…</div>';
+try{
+if(!db){const lib=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");db=lib.createClient(URL,KEY)}
+const [cats,items]=await Promise.all([
+db.from("menu_categories").select("id,name,sort_order").eq("is_active",true).order("sort_order"),
+db.from("menu_products").select("id,category_id,name,description,ingredients,price_toman,image_path,sort_order").eq("is_active",true).eq("stock_status","available").order("sort_order")
+]);
+if(cats.error)throw cats.error;if(items.error)throw items.error;
+categories=cats.data||[];products=items.data||[];
+renderCategories();renderProducts();
+}catch(e){showError(e.message||"خطای نامشخص")}
+}
+$("search").addEventListener("input",e=>{term=e.target.value.trim().toLocaleLowerCase();renderProducts()});
+await load();
+})();
+</script>
+</body></html>
