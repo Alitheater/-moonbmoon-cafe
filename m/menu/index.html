@@ -206,7 +206,7 @@ async function refreshReservationTables(){
   if(!response.ok||!result.ok)throw new Error(result.error||"AVAILABILITY_UNAVAILABLE");
   const tables=result.tables||[];
   if(!tables.length){select.innerHTML='<option value="">میز آزاد موجود نیست</option><option value="manager_review">ثبت درخواست برای بررسی مدیر مجموعه</option>';select.disabled=false;message.textContent="میز آزاد مناسبی پیدا نشد؛ می‌توانید درخواست را برای بررسی و پیشنهاد میز جایگزین توسط مدیر ثبت کنید.";return}
-  select.innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر</option>').join("");
+  select.innerHTML='<option value="">انتخاب میز</option>'+tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+' · ظرفیت '+esc(t.capacity)+' نفر · بیعانه '+esc(Number(t.deposit_toman||0).toLocaleString("fa-IR"))+' تومان</option>').join("");
   select.disabled=false;message.textContent="فقط میزهای آزاد و متناسب با تعداد نفرات نمایش داده شده‌اند.";
  }catch(err){
   if(request!==tableAvailabilityRequest)return;
