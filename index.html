@@ -348,8 +348,8 @@ async function load(){
 
 function actionControl(kind,o){
  const maps={
- reservations:[["pending","در انتظار بررسی"],["urgent_review","بررسی فوری"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده"],["approved","تأیید نهایی"],["rejected","رد"],["cancelled","لغو"],["completed","انجام‌شده"],["no_show","عدم مراجعه"]],
- orders:[["pending","در انتظار بررسی"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده"],["accepted","تأیید نهایی پرداخت"],["preparing","در حال آماده‌سازی"],["ready","آماده"],["completed","تحویل‌شده"],["rejected","رد"]],
+ reservations:[["pending","در انتظار بررسی"],["urgent_review","بررسی فوری"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده · در انتظار بررسی مدیر"],["approved","پرداخت تأیید شده · در انتظار حضور"],["rejected","رد"],["cancelled","لغو"],["completed","انجام‌شده"],["no_show","عدم مراجعه"]],
+ orders:[["pending","در انتظار بررسی"],["initial_approve","تأیید اولیه و درخواست فیش"],["awaiting_payment","منتظر واریز مشتری"],["payment_submitted","فیش ارسال شده"],["accepted","پرداخت تأیید شده · در انتظار آماده‌سازی"],["preparing","در حال آماده‌سازی"],["ready","آماده"],["completed","تحویل‌شده"],["rejected","رد"]],
  products:[["available","موجود"],["out_of_stock","ناموجود"],["hidden","مخفی"]],
  tables:[["free","آزاد"],["reserved","رزروشده"],["occupied","اشغال"],["blocked","مسدود"],["cleaning","در حال نظافت"]],
  payments:[["approved","تأیید نهایی فیش"],["rejected","رد فیش"]]
