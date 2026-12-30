@@ -475,6 +475,29 @@ function appendCancellationControl(info,key){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">درخواست لغو رزرو همراه سفارش فقط با بررسی مدیر امکان‌پذیر است.</div>');
   }
 }
+
+function customerInvoiceMarkup(inv){
+ const snap=inv.snapshot||{},items=Array.isArray(snap.items)?snap.items:[],fees=Array.isArray(snap.fees)?snap.fees:(Array.isArray(snap.charges)?snap.charges:[]);
+ return '<div id="customerFinalInvoice" class="status" style="margin-top:12px"><strong>فاکتور نهایی · '+esc(inv.invoice_number)+'</strong><p>تاریخ: '+esc(new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(inv.issued_at)))+'</p><p>نوع فروش: '+esc(inv.sale_type||"—")+' · میز: '+esc(inv.table_code||"—")+'</p><div>'+items.map(x=>'<p>'+esc(x.product_name||"—")+' × '+esc(x.quantity)+' · '+money(x.line_total_toman||0)+' تومان</p>').join("")+'</div><div>'+fees.map(x=>'<p>'+esc(x.name||x.description||"هزینه")+' · '+money(x.amount_toman||0)+' تومان</p>').join("")+'</div><p>مبلغ کل: '+money(inv.total_toman)+' تومان<br>پرداخت‌شده: '+money(inv.paid_toman)+' تومان<br>مانده: '+money(inv.balance_toman)+' تومان</p><button id="customerPrintFinalInvoice" class="add-btn" type="button">چاپ فاکتور نهایی</button></div>';
+}
+async function appendFinalInvoice(key){
+ try{
+  const response=await fetch(URL+"/rest/v1/rpc/get_public_final_invoice",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+KEY},body:JSON.stringify({p_request_key:key})});
+  if(!response.ok)return;
+  const inv=await response.json();if(!inv||!inv.id)return;
+  $("customerFinalInvoice")?.remove();
+  $("followupResult").insertAdjacentHTML("beforeend",customerInvoiceMarkup(inv));
+  $("customerPrintFinalInvoice").onclick=()=>{
+   const snap=inv.snapshot||{},items=Array.isArray(snap.items)?snap.items:[],fees=Array.isArray(snap.fees)?snap.fees:(Array.isArray(snap.charges)?snap.charges:[]),payments=Array.isArray(snap.payments)?snap.payments:[];
+   const rows=items.map(x=>'<tr><td>'+esc(x.product_name||"—")+'</td><td>'+esc(x.quantity)+'</td><td>'+money(x.unit_price_toman||0)+'</td><td>'+money(x.line_total_toman||0)+'</td></tr>').join("");
+   const feeRows=fees.map(x=>'<tr><td>'+esc(x.name||x.description||"هزینه")+'</td><td>'+money(x.amount_toman||0)+'</td></tr>').join("");
+   const paymentRows=payments.map(x=>'<tr><td>'+esc(x.payment_type||"پرداخت")+'</td><td>'+esc(x.status||"—")+'</td><td>'+money(x.amount_toman||0)+'</td></tr>').join("");
+   const w=window.open("","_blank","width=850,height=720");if(!w){$("followupResult").insertAdjacentText("beforeend","\\nبرای چاپ، اجازه بازشدن پنجره را در مرورگر فعال کنید.");return;}
+   w.document.write('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>فاکتور '+esc(inv.invoice_number)+'</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;line-height:1.9;color:#111}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{border:1px solid #999;padding:7px;text-align:right;font-size:12px}th{background:#eee}</style><h1>کافه مون‌ب‌مون</h1><h2>فاکتور نهایی</h2><p>شماره: '+esc(inv.invoice_number)+' · تاریخ: '+esc(new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(inv.issued_at)))+'</p><p>مشتری: '+esc(inv.customer_name||"—")+' · میز: '+esc(inv.table_code||"—")+' · نوع فروش: '+esc(inv.sale_type)+'</p><h3>اقلام</h3><table><tr><th>محصول</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr>'+rows+'</table><h3>هزینه‌ها</h3><table><tr><th>شرح</th><th>مبلغ</th></tr>'+feeRows+'</table><h3>پرداخت‌ها</h3><table><tr><th>نوع</th><th>وضعیت</th><th>مبلغ</th></tr>'+paymentRows+'</table><h3>کل: '+money(inv.total_toman)+' تومان</h3><p>پرداخت‌شده: '+money(inv.paid_toman)+' تومان · مانده: '+money(inv.balance_toman)+' تومان</p></html>');
+   w.document.close();w.focus();setTimeout(()=>w.print(),350);
+  };
+ }catch(_){}
+}
 async function checkRequestStatus(silent=false){
  const key=$("trackingKey").value.trim();
  $("receiptPanel").classList.add("hidden");
@@ -547,7 +570,7 @@ async function checkRequestStatus(silent=false){
   const paymentStateText=reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
   $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
   appendCancellationControl(result.cancellation,key);
-  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
+  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");\n  await appendFinalInvoice(key);
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
  finally{if(!silent)$("checkTracking").disabled=false}
 }
