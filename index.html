@@ -57,7 +57,7 @@
 <section id="app" class="hidden">
 <div class="top"><div><h2 style="margin:0">داشبورد</h2><small id="userLabel" class="muted"></small></div><a href="/m/menu" target="_blank" rel="noopener" class="btn btn2" style="text-decoration:none">مشاهده منوی مشتری</a><button id="logout" class="btn btn2">خروج</button></div>
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
-<nav class="nav"><button class="tab active" data-tab="dashboard">رزرو میز، سفارش و رزرو همراه سفارش <span class="tab-badge" id="dashboardBadge"></span></button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
+<nav class="nav"><button class="tab active" data-tab="dashboard">رزرو میز، سفارش و رزرو همراه سفارش <span class="tab-badge" id="dashboardBadge"></span></button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab" data-tab="final_invoices">گزارش فروش روزانه و فاکتورها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button></nav>
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">پرونده‌های رزرو و سفارش</h3><div class="section-actions"><button id="addProductToggle" class="btn hidden">افزودن محصول</button><button id="refresh" class="btn btn2">به‌روزرسانی</button></div></div><div id="productFormHost"></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
 <p class="hint">مدیریت رزروها، سفارش‌ها، محصولات و حساب میزها از همین پنل انجام می‌شود. بررسی پرداخت رزرو همراه سفارش داخل پرونده مشترک انجام می‌شود.</p>
 </section></main>
@@ -76,8 +76,8 @@ const configs={
  payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح مدیر","زمان ثبت"],actions:true}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
-titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";
-let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
+titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";titles.final_invoices="گزارش فروش روزانه و فاکتورهای نهایی";
+let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -165,7 +165,7 @@ function scheduleRealtimeRefresh(){
 }
 function connectRealtime(){
  if(realtimeChannel)db.removeChannel(realtimeChannel);
- const tables=["reservations","orders","payments","table_sessions","table_session_charges","cafe_tables"];
+ const tables=["reservations","orders","payments","table_sessions","table_session_charges","cafe_tables","final_invoices"];
  let channel=db.channel("moonbmoon-admin-live");
  for(const table of tables)channel=channel.on("postgres_changes",{event:"*",schema:"public",table},scheduleRealtimeRefresh);
  realtimeChannel=channel.subscribe();
@@ -327,6 +327,7 @@ async function loadDashboard(){
 async function load(){
  if(tab==="dashboard"){await loadDashboard();return;}
  if(tab==="table_sessions"){await loadTableSessions();return;}
+ if(tab==="final_invoices"){await loadFinalInvoices();return;}
  if(tab==="settings"){await loadSettings();return;}
  const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("addProductToggle").classList.toggle("hidden",tab!=="products"&&tab!=="tables");$("addProductToggle").textContent=tab==="tables"?"افزودن میز":"افزودن محصول";if(tab!=="products"&&tab!=="tables"){$("productFormHost").dataset.open="0";$("productFormHost").innerHTML="";}$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';if(tab==="products"){const cats=await db.from("menu_categories").select("id,name").eq("is_active",true).order("sort_order");if(cats.error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت دسته‌بندی‌ها: '+esc(cats.error.message)+'</div>';return}categoryOptions=cats.data||[];renderProductForm()}let {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(100);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}
  if(tab==="payments"&&data?.length){
