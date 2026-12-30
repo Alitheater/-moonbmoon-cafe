@@ -667,6 +667,14 @@ if(tracking){
  $("checkTracking").click();
  document.querySelector(".followup")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
+const invoiceKey=new URLSearchParams(location.search).get("invoice");
+if(invoiceKey&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invoiceKey)){
+ document.querySelectorAll(".customer-entry-actions,.tools,.categories,.cart-fab,.group").forEach(el=>el.classList.add("hidden"));
+ $("followupResult").textContent="در حال دریافت فاکتور نهایی…";
+ await appendFinalInvoice(invoiceKey);
+ if(!$("customerFinalInvoice"))$("followupResult").textContent="فاکتور پیدا نشد یا لینک آن معتبر نیست.";
+ document.querySelector(".followup")?.scrollIntoView({behavior:"smooth",block:"start"});
+}
 })();
 </script>
 </body></html>
