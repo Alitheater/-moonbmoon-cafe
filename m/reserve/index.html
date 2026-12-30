@@ -178,7 +178,8 @@ $("table").addEventListener("change",()=>{
  field.addEventListener("change",scheduleTableRefresh);
  if(id==="date"||id==="party")field.addEventListener("input",scheduleTableRefresh);
 });
-$("noOrderMode").onclick=()=>setMode("reservation");
+$("noOrderMode").onclick=()=>const initialMode=new URLSearchParams(location.search).get("mode")==="table_preorder"?"table_preorder":"reservation";
+setMode(initialMode);
 $("withOrderMode").onclick=()=>setMode("table_preorder");
 $("reservationForm").addEventListener("submit",async e=>{
  e.preventDefault();
