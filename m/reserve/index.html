@@ -222,7 +222,7 @@ $("reservationForm").addEventListener("submit",async e=>{
   $("message").insertAdjacentHTML("beforeend",'<div class="actions"><a class="linkbtn primary" href="/m/menu/?tracking='+encodeURIComponent(request_key)+'">پیگیری رزرو و ارسال فیش</a></div>');
   $("reservationForm").reset();$("deposit").textContent="—";$("table").innerHTML='<option value="">ابتدا تاریخ، ساعت و نفرات را انتخاب کنید</option>';
  }catch(err){$("message").textContent="ثبت رزرو ناموفق بود: "+err.message}
- finally{button.disabled=false;button.textContent="ثبت رزرو بدون سفارش"}
+ finally{button.disabled=false;button.textContent=mode==="reservation"?"ثبت رزرو بدون سفارش":"انتخاب میز و ادامه به منو"}
 });
 const slot=nextSlot();$("date").value=toJalaliDate(slot.date);$("time").value=slot.time;
 setMode(initialMode);
