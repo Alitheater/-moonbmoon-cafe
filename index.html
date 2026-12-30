@@ -92,7 +92,7 @@ function formatCell(key,value){
   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"}).format(d);
  }
  if(key==="requested_time")return String(value).slice(0,5);
- if(key==="requested_for"||key==="created_at"||key==="arrival_deadline_at"||key==="checked_in_at"){
+ if(key==="requested_for"||key==="created_at"||key==="arrival_deadline_at"||key==="checked_in_at"||key==="receipt_deadline_at"){
   const d=new Date(value);
   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(d);
  }
@@ -325,7 +325,7 @@ async function loadDashboard(){
  if(orderIds.length){
   const [itemResult,paymentResult]=await Promise.all([
    db.from("order_items").select("order_id,product_name_snapshot,quantity,unit_price_toman,line_total_toman").in("order_id",orderIds),
-   db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,order_id,note").in("order_id",orderIds).order("created_at",{ascending:false})
+   db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,order_id,note,receipt_deadline_at").in("order_id",orderIds).order("created_at",{ascending:false})
   ]);
   if(itemResult.error||paymentResult.error){$("dataArea").innerHTML='<div class="empty">دریافت اقلام یا فیش‌های سفارش ناموفق بود.</div>';return}
   (itemResult.data||[]).forEach(item=>(orderItemsByOrder[item.order_id]??=[]).push(item));
@@ -343,7 +343,7 @@ async function loadDashboard(){
   const orderOwner={};relatedOrders.forEach(o=>{if(o.reservation_id)orderOwner[o.id]=o.reservation_id});reservations.forEach(r=>{if(r.linked_order_id)orderOwner[r.linked_order_id]=r.id});
   const linkedOrderIds=relatedOrders.map(o=>o.id);
   const [reservationPayments,linkedPayments]=await Promise.all([
-   db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("reservation_id",ids),
+   db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,receipt_deadline_at,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("reservation_id",ids),
    linkedOrderIds.length?db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("order_id",linkedOrderIds):Promise.resolve({data:[],error:null})
   ]);
   if(reservationPayments.error||linkedPayments.error){$("dataArea").innerHTML='<div class="empty">دریافت پرداخت‌های مرتبط با رزرو ناموفق بود.</div>';return}
@@ -418,6 +418,8 @@ function actionControl(kind,o){
  const depositInput=kind==="reservations"&&canConfigureTable ? '<label class="muted" style="display:block;margin-top:8px">بیعانه پیشنهادی مدیر (تومان)<input class="field deposit-edit" data-id="'+esc(o.id)+'" type="number" min="0" step="1000" value="'+esc(o.deposit_toman||0)+'" title="مبلغ بیعانه پیش از تأیید اولیه" style="width:100%;margin:4px 0;padding:7px"></label>' : '';
  const context=kind==="reservations"?(reservationContextById[o.id]||{orders:[],payments:[]}):null;
  const relatedHtml="";
+ const receiptPayment=(kind==="reservations"?(context?.payments||[]):(orderPaymentsByOrder[o.id]||[])).find(p=>["awaiting_receipt","rejected"].includes(p.status)&&p.receipt_deadline_at);
+ const receiptDeadlineHtml=receiptPayment?'<div class="hint" style="color:#f0bd73">مهلت ارسال فیش تا: <strong>'+esc(formatCell("receipt_deadline_at",receiptPayment.receipt_deadline_at))+'</strong></div>':"";
  const sessionActions=kind==="reservations"&&o.status==="approved"&&o.table_id?(o.checked_in_at?'<span class="muted">حضور ثبت شده: '+esc(formatCell("checked_in_at",o.checked_in_at))+'</span>':'<button class="btn open-reservation-session" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت حضور و بازکردن حساب میز</button><button class="btn no-show-review" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">بررسی عدم حضور</button>'):'';
   const canDecideReservation=kind==="reservations"&&["pending","urgent_review"].includes(o.status);
  const canInitialApprove=canDecideReservation&&o.table_proposal_status!=="pending";
@@ -428,7 +430,7 @@ function actionControl(kind,o){
   const cancellationReview=kind==="reservations"&&o.cancellation_review_status==="pending"?'<div class="reservation-context"><strong>درخواست لغو رزرو همراه سفارش</strong><div>مشتری درخواست لغو رزرو و سفارش متصل را ثبت کرده است. تصمیم نهایی با مدیر است.</div><input class="field cancellation-review-note" data-id="'+esc(o.id)+'" maxlength="500" placeholder="یادداشت مدیر (اختیاری)"><button class="btn manager-cancellation-decision" data-id="'+esc(o.id)+'" data-approve="true">تأیید لغو · کسر ۲۰٪ جریمه و عودت ۸۰٪</button><button class="btn btn2 manager-cancellation-decision" data-id="'+esc(o.id)+'" data-approve="false">رد درخواست لغو</button></div>':"";
   const managerNoteInput=canDecideReservation?'<input class="field reservation-table-note" data-id="'+esc(o.id)+'" maxlength="500" placeholder="پیام یا دلیل مدیر برای مشتری (اختیاری)" style="width:100%;margin:4px 0;padding:7px">':'';
   const combinedOrderOperations=kind==="reservations"&&context?.orders?.length?context.orders.filter(x=>x.order_type==="table_preorder"&&["accepted","preparing","ready","completed"].includes(x.status)).map(x=>'<div class="reservation-context"><strong>مدیریت آماده‌سازی سفارش مرتبط</strong>'+(x.status==="accepted"?'<div class="hint">پرداخت تأیید شده است؛ پرونده در انتظار حضور مشتری است.</div>':actionControl("orders",x))+'</div>').join(""):"";
-  return cancellationReview+sessionActions+'<div class="reservation-operations-wide">'+relatedHtml+combinedOrderOperations+depositInput+tableSelect+statusControl+managerNoteInput+(kind==="reservations"&&context?.payments?.some(p=>p.status==="submitted")?'<div class="hint" style="color:#f0bd73;font-weight:700">تأیید یا رد فیش از همین قسمت انجام می‌شود.</div>':'')+(kind==="reservations"&&!canDecideReservation&&o.status!=="awaiting_payment"?'':'<button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تصمیم مدیر</button>')+'</div>';
+  return cancellationReview+sessionActions+'<div class="reservation-operations-wide">'+relatedHtml+combinedOrderOperations+depositInput+tableSelect+statusControl+receiptDeadlineHtml+managerNoteInput+(kind==="reservations"&&context?.payments?.some(p=>p.status==="submitted")?'<div class="hint" style="color:#f0bd73;font-weight:700">تأیید یا رد فیش از همین قسمت انجام می‌شود.</div>':'')+(kind==="reservations"&&!canDecideReservation&&o.status!=="awaiting_payment"?'':'<button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تصمیم مدیر</button>')+'</div>';
 }
 async function uploadProductImage(file,productId){
  if(!file)return null;
