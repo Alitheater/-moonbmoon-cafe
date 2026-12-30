@@ -114,6 +114,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("fa-IR");
 let db,categories=[],products=[],selected="all",term="",cart={};
+const params=new URLSearchParams(location.search);
+const combinedReservationFlow=params.get("reserve_with_order")==="1";
 let deliveryCoords=null,deliveryMap=null,deliveryMarker=null,deliveryZone={},feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
 let arrivalRefreshTimer=null;
 let publicHours={
@@ -227,6 +229,17 @@ function scheduleReservationTableRefresh(){
 }
 async function refreshReservationTables(){
  const select=$("reservationTable"),message=$("tableAvailabilityMessage");
+ if(combinedReservationFlow){
+  let draft=null;try{draft=JSON.parse(sessionStorage.getItem("moonbmoon_reservation_draft")||"null")}catch(_){}
+  if(draft){
+   const selectedId=draft.table_id||"manager_review";
+   select.innerHTML='<option value="'+esc(selectedId)+'">'+esc(draft.table_code||"میز انتخاب‌شده")+'</option>';
+   select.value=selectedId;select.disabled=false;
+   $("reservationTableField").classList.add("hidden");
+   message.textContent="میز در مرحله رزرو انتخاب شده است؛ همان میز برای ثبت نهایی استفاده می‌شود.";
+   return;
+  }
+ }
  const date=toGregorianDate($("reserveDate").value),time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
  const request=++tableAvailabilityRequest;
  select.innerHTML='<option value="">در حال بررسی میزهای آزاد…</option>';select.disabled=true;
@@ -571,11 +584,9 @@ async function load(){
   renderCategories();renderProducts();
  }catch(e){showError(e.message||"خطای نامشخص")}
 }
-$("startOrder").addEventListener("click",()=>{$("content").scrollIntoView({behavior:"smooth",block:"start"});$("search").focus({preventScroll:true});});
+$("startOrder").addEventListener("click",()=>{$("content").scrollIntoView({behavior:"smooth",block:"start"});});
 $("search").addEventListener("input",e=>{term=e.target.value.trim().toLocaleLowerCase();renderProducts()});
 syncRequestFields();updateCart();await load();
-const params=new URLSearchParams(location.search);
-const combinedReservationFlow=params.get("reserve_with_order")==="1";
 if(combinedReservationFlow){
  document.querySelector(".customer-entry-actions")?.classList.add("hidden");
  document.querySelector(".head-actions .tag[href^='/m/reserve']")?.classList.add("hidden");
@@ -602,8 +613,13 @@ if(draftRaw&&combinedReservationFlow){
   $("finalNote").value=draft.customer_note||"";
   await refreshReservationTables();
   const stillAvailable=!draft.table_id||Array.from($("reservationTable").options).some(option=>option.value===draft.table_id);
-  $("reservationTable").value=stillAvailable?(draft.table_id||"manager_review"):"manager_review";
-  $("reservationTableField").classList.toggle("hidden",stillAvailable);
+  const selectedTableId=draft.table_id||"manager_review";
+  if(!Array.from($("reservationTable").options).some(option=>option.value===selectedTableId)){
+   $("reservationTable").add(new Option(draft.table_code||"میز انتخاب‌شده",selectedTableId));
+  }
+  $("reservationTable").value=selectedTableId;
+  $("reservationTable").disabled=false;
+  $("reservationTableField").classList.add("hidden");
   const banner=document.createElement("div");
   banner.className="status";
   banner.textContent=stillAvailable
