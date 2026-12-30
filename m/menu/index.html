@@ -557,7 +557,7 @@ async function checkRequestStatus(silent=false){
   const breakdownText=breakdownLines.length
    ?"\nریز مبلغ پرداختی:\n"+breakdownLines.join("\n")+"\nجمع قابل پرداخت: "+money(breakdown.total_payable_toman||payment.amount_toman)
    :"";
-  const info=result.payment_instructions||{payment_bank_name:"بانک تجارت",payment_account_holder:"میرعلی فتوحی",payment_card_number:"5859831843421529"};
+  const rawInfo=result.payment_instructions||{};const info={payment_bank_name:rawInfo.payment_bank_name||"بانک تجارت",payment_account_holder:rawInfo.payment_account_holder||"میرعلی فتوحی",payment_card_number:rawInfo.payment_card_number||"5859831843421529",payment_iban:rawInfo.payment_iban||""};
   const bankLines=[info.payment_bank_name&&("بانک: "+info.payment_bank_name),info.payment_account_holder&&("صاحب حساب: "+info.payment_account_holder),info.payment_card_number&&("شماره کارت: "+info.payment_card_number),info.payment_iban&&("شماره شبا: "+info.payment_iban)].filter(Boolean).join("\n");
   const transferInfo=bankLines?"\nاطلاعات واریز:\n"+bankLines:"\nاطلاعات حساب هنوز توسط مدیریت ثبت نشده است.";
   const states={awaiting_receipt:"تأیید اولیه انجام شده است. مبلغ قابل پرداخت: "+amount+"\nلطفاً واریز کنید و تصویر فیش را ارسال کنید."+transferInfo,rejected:"فیش قبلی تأیید نشد. مبلغ قابل پرداخت: "+amount+"\nلطفاً تصویر واضح فیش صحیح را دوباره ارسال کنید."+transferInfo,submitted:"فیش دریافت شد و در انتظار تأیید نهایی مدیریت است.",approved:"پرداخت شما تأیید نهایی شد.",refunded:"وضعیت پرداخت: مسترد شده."};
