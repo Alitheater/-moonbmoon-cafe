@@ -396,7 +396,7 @@ function appendCancellationControl(info,key){
     const penalty=Number(info.penalty_toman||0);const detail="لغو انجام شده است. "+(penalty===0?"بدون جریمه.":"جریمه: "+penalty.toLocaleString("fa-IR")+" تومان؛")+" مبلغ قابل عودت: "+Number(info.refund_amount_toman||0).toLocaleString("fa-IR")+" تومان.";
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">'+esc(detail)+' عودت حداکثر تا ۲۴ ساعت پس از لغو انجام می‌شود.</div>');
   }else if(info.can_request_cancellation){
-    const cancelLabel=info.free_window?"لغو رزرو و سفارش بدون جریمه":info.penalty_window?"درخواست لغو با جریمه ۲۰٪":"درخواست لغو برای بررسی مدیر";const cancelHint=info.free_window?"تا ۱۰ دقیقه نخست پس از ثبت، لغو بدون جریمه انجام می‌شود و مبلغ پرداخت‌شده حداکثر تا ۲۴ ساعت عودت می‌شود.":info.penalty_window?"درخواست در بازه ۱۰ تا ۳۰ دقیقه ثبت می‌شود؛ در صورت تأیید مدیر، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد.":"لغو با تصمیم نهایی مدیر انجام می‌شود؛ در صورت تأیید، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد."; $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="requestReservationCancellation" class="add-btn" type="button">'+cancelLabel+'</button><div class="muted" style="margin-top:5px">'+cancelHint+'</div></div>');
+    const cancelLabel=info.free_window?"لغو رزرو و سفارش بدون جریمه":info.penalty_window?"درخواست لغو با جریمه ۲۰٪":"درخواست لغو برای بررسی مدیر";const cancelHint=info.free_window?"تا ۱۰ دقیقه نخست پس از ثبت، لغو بدون جریمه انجام می‌شود و مبلغ پرداخت‌شده حداکثر تا ۲۴ ساعت عودت می‌شود.":info.penalty_window?"درخواست در بازه ۱۰ تا ۳۰ دقیقه ثبت می‌شود؛ ابتدا فیش پرداخت بررسی و سپس مدیر تصمیم می‌گیرد. در صورت تأیید، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد.":"لغو با تصمیم نهایی مدیر انجام می‌شود؛ در صورت تأیید، ۲۰٪ جریمه و ۸۰٪ عودت خواهد شد."; $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" style="margin-top:12px"><button id="requestReservationCancellation" class="add-btn" type="button">'+cancelLabel+'</button><div class="muted" style="margin-top:5px">'+cancelHint+'</div></div>');
     $("requestReservationCancellation").onclick=async()=>{
       const btn=$("requestReservationCancellation");
       if(!confirm(info.free_window?"رزرو و سفارش بدون جریمه لغو شوند؟":info.penalty_window?"درخواست لغو با جریمه ۲۰٪ برای تصمیم مدیر ارسال شود؟":"درخواست لغو برای تصمیم نهایی مدیر ارسال شود؟"))return;
@@ -435,6 +435,8 @@ function appendCancellationControl(info,key){
     };
   }else if(info.cancelled_at){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">این رزرو لغو شده است.</div>');
+  }else if(info.reason==="PAYMENT_REVIEW_REQUIRED"){
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">فیش پرداخت هنوز در انتظار بررسی مدیر است. ابتدا باید فیش تعیین تکلیف شود؛ امکان لغو بدون جریمه فقط تا ۱۰ دقیقه پس از ثبت درخواست برقرار است.</div>');
   }else if(info.reason==="CANCELLATION_WINDOW_CLOSED"){
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:8px">مهلت ۳۰ دقیقه‌ای لغو رزرو همراه سفارش به پایان رسیده است؛ امکان لغو مشتری وجود ندارد.</div>');
   }else if(info.reason==="RESERVATION_HAS_ORDER"){
