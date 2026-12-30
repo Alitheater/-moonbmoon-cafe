@@ -19,7 +19,7 @@ header{background:linear-gradient(135deg,#24211d,#151515);border-bottom:1px soli
 .brand{display:flex;align-items:center;gap:13px}.logo{width:54px;height:54px;border:1px solid var(--gold);border-radius:18px;display:grid;place-items:center;color:#f0b65f;font-size:26px}.brand-logo{object-fit:contain;background:#080503;padding:2px;box-shadow:0 0 0 2px rgba(209,138,43,.08)}
 h1{font-size:23px;margin:0 0 3px}.sub{color:var(--muted);font-size:13px}.tag{border:1px solid #5b462a;color:#e5b46e;border-radius:30px;padding:7px 12px;font-size:12px;white-space:nowrap}
 main{max-width:1120px;margin:auto;padding:20px}
-.tools{display:flex;gap:12px;align-items:center;margin-bottom:16px}.search{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:white;font:inherit;padding:12px 14px;outline:none}.search:focus{border-color:var(--gold)}
+.customer-entry-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 18px}.customer-entry-actions a,.customer-entry-actions button{display:flex;align-items:center;justify-content:center;min-height:54px;padding:10px 8px;border:1px solid #6b4a25;border-radius:12px;background:#28231d;color:#f4c27a;font:700 13px Vazirmatn;text-align:center;text-decoration:none;cursor:pointer}.customer-entry-actions a:nth-child(2){background:#d18a2b;color:#171717;border-color:#d18a2b}.tools{display:flex;gap:12px;align-items:center;margin-bottom:16px}.search{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:white;font:inherit;padding:12px 14px;outline:none}.search:focus{border-color:var(--gold)}
 .categories{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;scrollbar-width:thin}.cat{white-space:nowrap;border:1px solid var(--line);background:#202020;color:#eee;border-radius:24px;padding:9px 15px;font:500 13px Vazirmatn;cursor:pointer}.cat.active{background:#4b351b;border-color:var(--gold);color:#ffd08b}
 .status{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--muted);text-align:center;line-height:2}
 .group{margin:20px 0 27px}.group h2{font-size:18px;margin:0 0 13px;padding-right:10px;border-right:3px solid var(--gold)}
@@ -30,7 +30,7 @@ main{max-width:1120px;margin:auto;padding:20px}
 footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px}
 .hidden{display:none!important}
 @media(max-width:850px){.products{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){.head{padding:19px 14px}.logo{width:46px;height:46px;border-radius:15px}.brand{gap:10px}h1{font-size:19px}.tag{font-size:10px;padding:6px 9px}main{padding:14px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.info{padding:10px}.name{font-size:13px}.desc{font-size:11px;line-height:1.7}.price{font-size:12px}.group h2{font-size:16px}}
+@media(max-width:540px){.customer-entry-actions{grid-template-columns:1fr}.customer-entry-actions a,.customer-entry-actions button{min-height:46px}.head{padding:19px 14px}.logo{width:46px;height:46px;border-radius:15px}.brand{gap:10px}h1{font-size:19px}.tag{font-size:10px;padding:6px 9px}main{padding:14px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.info{padding:10px}.name{font-size:13px}.desc{font-size:11px;line-height:1.7}.price{font-size:12px}.group h2{font-size:16px}}
 @media(max-width:350px){.products{grid-template-columns:1fr}}
 
 .add-btn{border:1px solid var(--gold);background:#4b351b;color:#ffd08b;border-radius:10px;padding:8px 12px;font:600 12px Vazirmatn;cursor:pointer;white-space:nowrap}
@@ -67,6 +67,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
 <body>
 <header><div class="head"><div class="brand"><img class="logo brand-logo" src="/assets/moonbmoon-logo.svg" alt="لوگوی کافه مون‌ب‌مون"><div><h1>کافه مون‌ب‌مون</h1><div class="sub">منوی دیجیتال</div></div></div><div class="head-actions"><a class="tag" href="/m/reserve/">رزرو میز</a><div class="tag">منوی به‌روز کافه</div></div></div></header>
 <main>
+<nav class="customer-entry-actions" aria-label="شروع سفارش یا رزرو"><button id="startOrder" type="button">سفارش</button><a href="/m/reserve/?mode=table_preorder">رزرو میز همراه سفارش</a><a href="/m/reserve/?mode=reservation">رزرو میز</a></nav>
 <div class="tools"><input id="search" class="search" type="search" placeholder="جست‌وجو در منو…" aria-label="جست‌وجو در منو"></div>
 <nav id="categories" class="categories" aria-label="دسته‌بندی محصولات"></nav>
 <div id="content"><div class="status">در حال دریافت منوی کافه…</div></div>
@@ -94,7 +95,7 @@ footer{max-width:1120px;margin:30px auto 0;padding:17px 20px 30px;border-top:1px
      <label>ساعت رزرو<input name="reserve_time" id="reserveTime" type="time" step="1800"></label>
      <label>تعداد نفرات<input name="party_size" id="reservationParty" type="number" min="1" max="30" value="2"></label>
      <label>بخش یا اتاق موردنظر<select name="requested_area" id="reservationArea"><option value="indoor">سالن داخلی</option><option value="outdoor_regular">فضای باز</option><option value="outdoor_grill">تخت و فضای کباب</option><option value="vip">اتاق VIP (۸ تا ۹ نفر)</option></select></label>
-     <label class="wide">میزهای آزاد و متناسب با تعداد نفرات<select name="table_id" id="reservationTable"><option value="">ابتدا تاریخ، ساعت و تعداد نفرات را انتخاب کنید</option></select><small id="tableAvailabilityMessage" class="muted">با تکمیل یا تغییر اطلاعات، میزهای آزاد به‌صورت خودکار نمایش داده می‌شوند.</small></label>
+     <label class="wide" id="reservationTableField">میزهای آزاد و متناسب با تعداد نفرات<select name="table_id" id="reservationTable"><option value="">ابتدا تاریخ، ساعت و تعداد نفرات را انتخاب کنید</option></select><small id="tableAvailabilityMessage" class="muted">با تکمیل یا تغییر اطلاعات، میزهای آزاد به‌صورت خودکار نمایش داده می‌شوند.</small></label>
     </div>
    </div>
    <label class="wide">توضیحات نهایی<textarea id="finalNote" name="final_note" maxlength="1000" placeholder="توضیحات سفارش یا رزرو (اختیاری)"></textarea></label>
@@ -570,6 +571,7 @@ async function load(){
   renderCategories();renderProducts();
  }catch(e){showError(e.message||"خطای نامشخص")}
 }
+$("startOrder").addEventListener("click",()=>{$("content").scrollIntoView({behavior:"smooth",block:"start"});$("search").focus({preventScroll:true});});
 $("search").addEventListener("input",e=>{term=e.target.value.trim().toLocaleLowerCase();renderProducts()});
 syncRequestFields();updateCart();await load();
 const params=new URLSearchParams(location.search);
@@ -588,13 +590,14 @@ if(draftRaw){
   $("reservationArea").value=draft.requested_area||"indoor";
   $("finalNote").value=draft.customer_note||"";
   await refreshReservationTables();
-  $("reservationTable").value=draft.table_id||"manager_review";
   const stillAvailable=!draft.table_id||Array.from($("reservationTable").options).some(option=>option.value===draft.table_id);
+  $("reservationTable").value=stillAvailable?(draft.table_id||"manager_review"):"manager_review";
+  $("reservationTableField").classList.toggle("hidden",stillAvailable);
   const banner=document.createElement("div");
   banner.className="status";
   banner.textContent=stillAvailable
-   ?"رزرو شما ابتدا ثبت شده است: "+(draft.table_code||"میز انتخابی")+" · ظرفیت "+draft.party_size+" نفر. اکنون محصولات را به سبد اضافه کنید؛ سپس از سبد، سفارش را همراه همین رزرو ثبت کنید."
-   :"میز انتخابی قبلی دیگر آزاد نیست؛ پیش از ثبت سفارش، یک میز آزاد دیگر انتخاب کنید.";
+   ?"رزرو شما ابتدا ثبت شده است: "+(draft.table_code||"میز انتخابی")+" · ظرفیت "+draft.party_size+" نفر. میز همان میز قبلی است و نیازی به انتخاب دوباره نیست؛ اکنون محصولات را به سبد اضافه کنید."
+   :"میز انتخابی قبلی دیگر آزاد نیست؛ لطفاً از همین‌جا میز جایگزین انتخاب کنید یا گزینه بررسی مدیر را بزنید.";
   $("content").prepend(banner);
  }catch(e){
   sessionStorage.removeItem("moonbmoon_reservation_draft");
