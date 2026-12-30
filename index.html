@@ -253,7 +253,7 @@ async function loadTableSessions(mode="all"){
  let sessions=sr.data||[];const tables=tr.data||[],products=pr.data||[],tableMap=Object.fromEntries(tables.map(t=>[t.id,t]));
  const customerIds=[...new Set(sessions.map(s=>s.customer_id).filter(Boolean))];let customers=[];
  if(customerIds.length){const customerResult=await db.from("customers").select("id,full_name,phone").in("id",customerIds);if(customerResult.error){$("dataArea").innerHTML='<div class="empty">دریافت پرونده مشتریان حساب‌های باز ناموفق بود: '+esc(customerResult.error.message)+'</div>';return;}customers=customerResult.data||[];}
- const customerMap=Object.fromEntries(customers.map(c=>[c.id,c]));const invoiceMap=Object.fromEntries(sessionInvoices.map(inv=>[inv.table_session_id,inv]));
+ const customerMap=Object.fromEntries(customers.map(c=>[c.id,c]));
  const ids=sessions.map(s=>s.id);
  let orders=[],charges=[],items=[],sessionInvoices=[];
  if(ids.length){
@@ -264,6 +264,7 @@ async function loadTableSessions(mode="all"){
   const invoiceResult=await db.from("final_invoices").select("id,invoice_number,source_type,source_ref,order_id,reservation_id,table_session_id,customer_id,customer_name,customer_phone,table_code,sale_type,issued_at,total_toman,paid_toman,balance_toman,last_payment_at,last_payment_amount_toman,settlement_status,snapshot").in("table_session_id",ids);if(invoiceResult.error){$("dataArea").innerHTML='<div class="empty">دریافت فاکتورهای حساب ویتر ناموفق بود: '+esc(invoiceResult.error.message)+'</div>';return;}sessionInvoices=invoiceResult.data||[];
   if(orders.length){const ir=await db.from("order_items").select("order_id,product_name_snapshot,unit_price_toman,quantity,line_total_toman").in("order_id",orders.map(o=>o.id));if(ir.error){$("dataArea").innerHTML='<div class="empty">دریافت اقلام سفارش ناموفق بود.</div>';return}items=ir.data||[];}
  }
+ const invoiceMap=Object.fromEntries(sessionInvoices.map(inv=>[inv.table_session_id,inv]));
  const openTables=tables.filter(t=>t.status==="free");
  const openForm=(currentRole==="waiter"||mode!=="waiter")?'<div class="card"><h3>بازکردن حساب برای مراجعه حضوری بدون رزرو</h3><div class="product-form"><label>میز آزاد<select class="field" id="walkinTable">'+openTables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.table_code)+'</option>').join("")+'</select></label><label>نام و نام خانوادگی مشتری (اختیاری)<input class="field" id="walkinCustomerName" maxlength="160" placeholder="نام مشتری"></label><label>شماره تماس مشتری (اختیاری)<input class="field" id="walkinCustomerPhone" maxlength="40" inputmode="tel" placeholder="شماره تماس"></label><div class="wide"><button class="btn" id="openWalkin" '+(openTables.length?"":"disabled")+' type="button">بازکردن حساب میز</button></div></div><p class="hint">حساب حضوری بدون رزرو و بدون بیعانه باز می‌شود. در صورت ثبت شماره تماس، پرونده موجود مشتری با همان شماره پیدا می‌شود؛ در غیر این صورت پرونده جدید ایجاد می‌شود. برای رزروهای تأییدشده، از بخش «رزروها» گزینه «ثبت حضور و بازکردن حساب میز» را بزنید.</p></div>':"";
  const cards=sessions.map(s=>{
