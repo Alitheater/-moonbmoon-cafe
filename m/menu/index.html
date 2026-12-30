@@ -473,7 +473,7 @@ async function checkRequestStatus(silent=false){
   if(!response.ok||!result.ok)throw new Error(result.error||"بررسی وضعیت انجام نشد.");
   const payment=result.payment;
   const arrivalMessage=result.arrival?.message||"";
-   if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);const focused=$("followupResult").contains(document.activeElement)||document.activeElement===$("receiptFile");if(document.visibilityState==="visible"&&valid&&!focused)checkRequestStatus(true)},8000);
+   if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);if(document.visibilityState==="visible"&&valid)checkRequestStatus(true)},8000);
   if(!payment){
    const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو و سفارش تأیید نهایی شده‌اند.",rejected:"درخواست رزرو و سفارش توسط مدیریت رد شده است.",no_show:"رزرو به دلیل عدم حضور لغو شده است؛ بیعانه مسترد نمی‌شود."};
    const proposal=result.table_proposal;
