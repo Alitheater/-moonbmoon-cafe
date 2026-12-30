@@ -365,9 +365,9 @@ async function loadDashboard(){
  $("reservationColumnCount").textContent=fmt(openStandaloneReservations)+" پرونده باز";
  $("ordersColumnCount").textContent=fmt(openStandaloneOrders)+" پرونده باز";
  $("combinedColumnCount").textContent=fmt(openCombinedReservations)+" پرونده باز";
- renderLaptopCards(standaloneReservations,"reservations",$("reservationsArea"));
- renderLaptopCards(standaloneOrders,"orders",$("ordersArea"));
- renderLaptopCards(combinedReservations,"reservations",$("combinedArea"));
+ renderLaptopCards(standaloneReservations.filter(isReservationOpen),"reservations",$("reservationsArea"));
+ renderLaptopCards(standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)),"orders",$("ordersArea"));
+ renderLaptopCards(combinedReservations.filter(isReservationOpen),"reservations",$("combinedArea"));
 }
 async function load(){
  if(tab==="dashboard"){await loadDashboard();return;}
