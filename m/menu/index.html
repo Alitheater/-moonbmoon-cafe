@@ -391,7 +391,10 @@ function appendCancellationControl(info,key){
   document.getElementById("reservationCancellationControl")?.remove();
   if(!info)return;
   if(info.has_linked_order && info.review_status==="pending"){
-    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">درخواست لغو رزرو و سفارش شما ثبت شده و در انتظار تصمیم نهایی مدیر است.</div>');
+    const pendingMessage=info.payment_review_required
+      ?"درخواست لغو ثبت شده است. ابتدا فیش پرداخت باید توسط مدیر بررسی شود و سپس تصمیم نهایی لغو اعلام می‌شود."
+      :"درخواست لغو رزرو و سفارش شما ثبت شده و در انتظار تصمیم نهایی مدیر است.";
+    $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">'+esc(pendingMessage)+'</div>');
   }else if(info.has_linked_order && info.review_status==="approved"){
     const penalty=Number(info.penalty_toman||0);const detail="لغو انجام شده است. "+(penalty===0?"بدون جریمه.":"جریمه: "+penalty.toLocaleString("fa-IR")+" تومان؛")+" مبلغ قابل عودت: "+Number(info.refund_amount_toman||0).toLocaleString("fa-IR")+" تومان.";
     $("followupResult").insertAdjacentHTML("beforeend",'<div id="reservationCancellationControl" class="muted" style="margin-top:10px">'+esc(detail)+' عودت حداکثر تا ۲۴ ساعت پس از لغو انجام می‌شود.</div>');
