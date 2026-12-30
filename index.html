@@ -70,7 +70,7 @@ const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStora
 const $=id=>document.getElementById(id);
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,proposed_table_id,table_proposal_status,table_proposal_note,deposit_toman,status,customer_note,request_key,linked_order_id,arrival_deadline_at,checked_in_at,manager_no_show_decision,manager_note,created_at,cancellation_request_at,cancellation_review_status,cancellation_reviewed_at,cancellation_review_note,cancellation_refund_total_toman,cancellation_penalty_toman,cancellation_refund_amount_toman",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت پیشنهاد میز","بیعانه (تومان)","وضعیت","مهلت حضور","ثبت حضور","یادداشت مشتری","ثبت"],actions:true},
- orders:{table:"orders",select:"id,order_type,status,subtotal_toman,delivery_fee_toman,packaging_fee_toman,total_toman,requested_for,reservation_id,table_session_id,request_key,created_at,final_note,delivery_address,delivery_lat,delivery_long,delivery_location_confirmed,source",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
+ orders:{table:"orders",select:"id,order_type,status,subtotal_toman,delivery_fee_toman,packaging_fee_toman,total_toman,requested_for,reservation_id,table_session_id,request_key,created_at,final_note,delivery_address,delivery_lat,delivery_long,delivery_location_confirmed,source,created_by_staff_id,created_by_name_snapshot",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,takeaway_enabled,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","بیرون‌بر","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
  customers:{table:"customers",select:"id,instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"],actions:true},
@@ -188,8 +188,9 @@ function renderOrderCells(o){
  const coordinates=o.delivery_lat!=null&&o.delivery_long!=null?("مختصات ثبت‌شده: "+o.delivery_lat+", "+o.delivery_long):"";
  const locationConfirmed=o.order_type==="delivery"?(o.delivery_location_confirmed?"نشانی و نقطه نقشه توسط مشتری تأیید شده":"تأیید نشانی مشتری ثبت نشده"):"";
  const detail=[o.delivery_address, coordinates, locationConfirmed, mapLink, feeDetail, o.final_note].filter(Boolean).map(x=>typeof x==="string"&&x.startsWith("<a ")?x:esc(x)).join("<hr>")+"<hr>"+paymentHtml;
- const source=o.source==="web"?"وب‌سایت":o.source==="instagram_dm"?"دایرکت اینستاگرام":esc(o.source||"—");
- return '<td>'+itemHtml+'</td><td>'+(detail||"—")+'</td><td>'+source+'</td>';
+ const source=o.source==="web"?"وب‌سایت":o.source==="instagram_dm"?"دایرکت اینستاگرام":o.source==="waiter"?"سفارش‌گیری ویتر":o.source==="admin"?"ثبت مدیر":esc(o.source||"—");
+ const actor=o.created_by_name_snapshot?' · ثبت‌کننده: '+esc(o.created_by_name_snapshot):"";
+ return '<td>'+itemHtml+'</td><td>'+(detail||"—")+'</td><td>'+source+actor+'</td>';
 }
 
 function tehranTime(value){if(!value)return "—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(d)}
