@@ -570,7 +570,8 @@ async function checkRequestStatus(silent=false){
   const paymentStateText=reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
   $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
   appendCancellationControl(result.cancellation,key);
-  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");\n  await appendFinalInvoice(key);
+  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
+  await appendFinalInvoice(key);
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
  finally{if(!silent)$("checkTracking").disabled=false}
 }
