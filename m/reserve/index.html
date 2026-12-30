@@ -106,9 +106,9 @@ async function lookupFinalInvoice(){
  }catch(e){host.textContent="خطا: "+e.message;}
  finally{button.disabled=false;}
 }
-$("lookupFinalInvoice").addEventListener("click",lookupFinalInvoice);
 
 const $=id=>document.getElementById(id);
+$("lookupFinalInvoice").addEventListener("click",lookupFinalInvoice);
 let mode="reservation",requestSeq=0;
 const money=v=>Number(v||0).toLocaleString("fa-IR")+" تومان";
 const jalaliFormatter=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"});
