@@ -70,7 +70,7 @@ const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStora
 const $=id=>document.getElementById(id);
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,proposed_table_id,table_proposal_status,table_proposal_note,deposit_toman,status,customer_note,request_key,linked_order_id,arrival_deadline_at,checked_in_at,manager_no_show_decision,manager_note,created_at,cancellation_request_at,cancellation_review_status,cancellation_reviewed_at,cancellation_review_note,cancellation_refund_total_toman,cancellation_penalty_toman,cancellation_refund_amount_toman",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت پیشنهاد میز","بیعانه (تومان)","وضعیت","مهلت حضور","ثبت حضور","یادداشت مشتری","ثبت"],actions:true},
- orders:{table:"orders",select:"id,order_type,status,subtotal_toman,delivery_fee_toman,packaging_fee_toman,total_toman,requested_for,reservation_id,request_key,created_at,final_note,delivery_address,delivery_lat,delivery_long,delivery_location_confirmed,source",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
+ orders:{table:"orders",select:"id,order_type,status,subtotal_toman,delivery_fee_toman,packaging_fee_toman,total_toman,requested_for,reservation_id,table_session_id,request_key,created_at,final_note,delivery_address,delivery_lat,delivery_long,delivery_location_confirmed,source",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
  products:{table:"menu_products",select:"id,name,category_id,price_toman,stock_status,takeaway_enabled,prep_minutes,description,ingredients,image_path",heads:["محصول","دسته‌بندی","قیمت (تومان)","موجودی","بیرون‌بر","آماده‌سازی","توضیحات","ترکیبات","تصویر"],actions:true},
  tables:{table:"cafe_tables",select:"id,table_code,area,capacity,status,deposit_toman",heads:["کد میز","بخش","ظرفیت","وضعیت","بیعانه"],actions:true},
  customers:{table:"customers",select:"instagram_username,full_name,phone,lifetime_points,created_at",heads:["اینستاگرام","نام","تلفن","امتیاز","ثبت"]},
@@ -78,7 +78,7 @@ const configs={
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";titles.final_invoices="گزارش فروش روزانه و فاکتورهای نهایی";
-let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
+let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let closedTableSessionIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -355,8 +355,8 @@ async function loadDashboard(){
  const combinedReservations=reservations.filter(r=>combinedIds.has(r.id));
  const standaloneReservations=reservations.filter(r=>!combinedIds.has(r.id));
  const standaloneOrders=orders.filter(o=>o.order_type!=="table_preorder");
- const reservationIds=reservations.map(r=>r.id);closedReservationIds=new Set();
- if(reservationIds.length){const sessions=await db.from("table_sessions").select("reservation_id,status,settlement_status").in("reservation_id",reservationIds).eq("status","closed");if(sessions.error){$("dataArea").innerHTML='<div class="empty">بررسی پایان پرونده‌های میز ناموفق بود: '+esc(sessions.error.message)+'</div>';return;}for(const session of sessions.data||[])if(["settled","deposit_retained"].includes(session.settlement_status))closedReservationIds.add(session.reservation_id);}
+ const reservationIds=reservations.map(r=>r.id);closedReservationIds=new Set();closedTableSessionIds=new Set();
+ const sessions=await db.from("table_sessions").select("id,reservation_id,status,settlement_status").eq("status","closed").in("settlement_status",["settled","deposit_retained"]);if(sessions.error){$("dataArea").innerHTML='<div class="empty">بررسی پایان پرونده‌های میز ناموفق بود: '+esc(sessions.error.message)+'</div>';return;}for(const session of sessions.data||[]){closedTableSessionIds.add(session.id);if(session.reservation_id)closedReservationIds.add(session.reservation_id);}
  const terminalReservationStatuses=["completed","rejected","cancelled","no_show"];
  const isReservationOpen=r=>!terminalReservationStatuses.includes(r.status)&&!closedReservationIds.has(r.id);
  const openStandaloneReservations=standaloneReservations.filter(isReservationOpen).length;
@@ -366,7 +366,7 @@ async function loadDashboard(){
  $("ordersColumnCount").textContent=fmt(openStandaloneOrders)+" پرونده باز";
  $("combinedColumnCount").textContent=fmt(openCombinedReservations)+" پرونده باز";
  renderLaptopCards(standaloneReservations.filter(isReservationOpen),"reservations",$("reservationsArea"));
- renderLaptopCards(standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)),"orders",$("ordersArea"));
+ renderLaptopCards(standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)&&!closedTableSessionIds.has(o.table_session_id)),"orders",$("ordersArea"));
  renderLaptopCards(combinedReservations.filter(isReservationOpen),"reservations",$("combinedArea"));
 }
 async function load(){
