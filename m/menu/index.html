@@ -561,6 +561,8 @@ async function checkRequestStatus(silent=false){
   const bankLines=[info.payment_bank_name&&("بانک: "+info.payment_bank_name),info.payment_account_holder&&("صاحب حساب: "+info.payment_account_holder),info.payment_card_number&&("شماره کارت: "+info.payment_card_number),info.payment_iban&&("شماره شبا: "+info.payment_iban)].filter(Boolean).join("\n");
   const transferInfo=bankLines?"\nاطلاعات واریز:\n"+bankLines:"\nاطلاعات حساب هنوز توسط مدیریت ثبت نشده است.";
   const states={awaiting_receipt:"تأیید اولیه انجام شده است. مبلغ قابل پرداخت: "+amount+"\nلطفاً واریز کنید و تصویر فیش را ارسال کنید."+transferInfo,rejected:"فیش قبلی تأیید نشد. مبلغ قابل پرداخت: "+amount+"\nلطفاً تصویر واضح فیش صحیح را دوباره ارسال کنید."+transferInfo,submitted:"فیش دریافت شد و در انتظار تأیید نهایی مدیریت است.",approved:"پرداخت شما تأیید نهایی شد.",refunded:"وضعیت پرداخت: مسترد شده."};
+  const receiptDeadlineLine=payment.receipt_deadline_at&&["awaiting_receipt","rejected"].includes(payment.status)?"\nمهلت نهایی ارسال فیش: "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(payment.receipt_deadline_at)):"";
+  const expiredPayment=payment.status==="rejected"&&String(payment.note||"").includes("مهلت ۱۰ دقیقه‌ای");
   const refundLine=payment.refund_deadline_at?"\nمهلت عودت بیعانه: "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(payment.refund_deadline_at)):payment.refunded_at?"\nبیعانه در تاریخ "+new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(payment.refunded_at))+" عودت شده است.":"";
   const reservationInfo=result.reservation||{};
   const assignedTable=reservationInfo.table;
@@ -568,10 +570,10 @@ async function checkRequestStatus(silent=false){
   const managerNote=reservationInfo.manager_note?"\nپیام مدیریت: "+reservationInfo.manager_note:(reservationInfo.table_proposal_note?"\nتوضیح پیشنهاد میز: "+reservationInfo.table_proposal_note:"");
   const rejectionNote=payment.status==="rejected"&&payment.note?"\nعلت رد فیش: "+payment.note:"";
   const approvedMessage=payment.status==="approved"&&reservationInfo.status==="approved"?"\nرزرو میز و سفارش شما هر دو تأیید نهایی شده‌اند.": "";
-  const paymentStateText=reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
-  $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+refundLine;
+  const paymentStateText=expiredPayment||reservationInfo.status==="cancelled"?"مهلت ۱۰ دقیقه‌ای ارسال فیش پایان یافت و درخواست شما به‌صورت خودکار لغو شد.":reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
+  $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+receiptDeadlineLine+refundLine;
   appendCancellationControl(result.cancellation,key);
-  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
+  if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!expiredPayment&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
   await appendFinalInvoice(key);
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
  finally{if(!silent)$("checkTracking").disabled=false}
@@ -590,7 +592,7 @@ $("sendReceipt").addEventListener("click",async()=>{
   $("receiptFile").value="";$("followupResult").textContent="فیش با موفقیت ارسال شد و اکنون در انتظار تأیید نهایی مدیریت است.";
   $("receiptPanel").classList.add("hidden");
   await checkRequestStatus(true);
- }catch(err){$("followupResult").textContent="ارسال فیش ناموفق بود: "+err.message}
+ }catch(err){$("followupResult").textContent=err.message==="RECEIPT_DEADLINE_EXPIRED"?"مهلت ۱۰ دقیقه‌ای ارسال فیش پایان یافته است؛ درخواست شما در حال لغو خودکار است.":"ارسال فیش ناموفق بود: "+err.message}
  finally{btn.disabled=false;btn.textContent="ارسال تصویر فیش"}
 });
 
