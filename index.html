@@ -77,7 +77,7 @@ const configs={
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها و تسویه";
-let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let orderPaymentsByOrder={};let reservationContextById={};let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
+let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -251,11 +251,13 @@ function renderLaptopCards(rows,kind,target){
     const refunded=p.status==="refunded"?'<div class="muted">بیعانه عودت شده · '+esc(tehranTime(p.refunded_at))+'</div>':"";
     return '<div class="reservation-payment"><strong>'+esc(p.payment_type==="deposit"?"بیعانه رزرو":"پرداخت سفارش")+'</strong> · '+esc(fmt(p.amount_toman))+' تومان · '+esc(formatCell("status",p.status))+receipt+(p.note?'<div class="muted">توضیح مدیر: '+esc(p.note)+'</div>':"")+review+refund+refunded+'</div>';
    }).join("");
-   return '<article class="admin-record"><header class="admin-record-head"><strong>'+(linkedOrders.length?"رزرو همراه سفارش":"رزرو میز")+' · '+esc(String(o.id).slice(0,8))+'</strong><span class="muted">'+esc(formatCell("created_at",o.created_at))+'</span></header><div class="admin-record-meta">'+meta+'</div>'+(o.customer_note?'<section class="admin-record-section"><h4>یادداشت مشتری</h4><div class="hint">'+esc(o.customer_note)+'</div></section>':"")+orderPanel+'<section class="admin-record-section"><h4>پرداخت و فیش همین پرونده</h4>'+(paymentPanel||'<div class="muted">پرداختی ثبت نشده است.</div>')+'</section><section class="admin-record-section"><h4>پرونده و عملیات مدیر</h4>'+actionControl("reservations",o)+'</section></article>';
+   const isOpenCase=!["completed","rejected","cancelled","no_show"].includes(o.status)&&!closedReservationIds.has(o.id);const caseMarker=isOpenCase?'<span class="case-state-pill" style="display:inline-block;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#4b371c;color:#f0bd73;font-size:11px">✦ پرونده باز</span>':'<span class="case-state-pill" style="display:inline-block;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#26352c;color:#a8d7b4;font-size:11px">✓ پرونده بسته</span>';
+   return '<article class="admin-record"><header class="admin-record-head"><strong>'+(linkedOrders.length?"رزرو همراه سفارش":"رزرو میز")+' · '+esc(String(o.id).slice(0,8))+caseMarker+'</strong><span class="muted">'+esc(formatCell("created_at",o.created_at))+'</span></header><div class="admin-record-meta">'+meta+'</div>'+(o.customer_note?'<section class="admin-record-section"><h4>یادداشت مشتری</h4><div class="hint">'+esc(o.customer_note)+'</div></section>':"")+orderPanel+'<section class="admin-record-section"><h4>پرداخت و فیش همین پرونده</h4>'+(paymentPanel||'<div class="muted">پرداختی ثبت نشده است.</div>')+'</section><section class="admin-record-section"><h4>پرونده و عملیات مدیر</h4>'+actionControl("reservations",o)+'</section></article>';
   }
   const detailCells=renderOrderCells(o).replaceAll("<td>","<div class=\"detail-cell\">").replaceAll("</td>","</div>");
   const meta=recordMeta("نوع سفارش",formatCell("order_type",o.order_type))+recordMeta("وضعیت",formatCell("status",o.status))+recordMeta("مبلغ نهایی",fmt(o.total_toman)+" تومان")+recordMeta("زمان",formatCell("requested_for",o.requested_for||o.created_at));
-  return '<article class="admin-record"><header class="admin-record-head"><strong>پرونده سفارش · '+esc(String(o.id).slice(0,8))+'</strong><span class="muted">'+esc(o.source==="web"?"وب‌سایت":o.source==="instagram_dm"?"دایرکت اینستاگرام":o.source||"—")+'</span></header><div class="admin-record-meta">'+meta+'</div><section class="admin-record-section"><div class="order-card-details">'+detailCells+'</div></section><section class="admin-record-section"><h4>عملیات سفارش</h4>'+actionControl("orders",o)+'</section></article>';
+  const orderOpen=!["completed","rejected","cancelled"].includes(o.status);const orderMarker=orderOpen?'<span style="display:inline-block;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#4b371c;color:#f0bd73;font-size:11px">✦ پرونده باز</span>':'<span style="display:inline-block;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#26352c;color:#a8d7b4;font-size:11px">✓ پرونده بسته</span>';
+  return '<article class="admin-record"><header class="admin-record-head"><strong>پرونده سفارش · '+esc(String(o.id).slice(0,8))+orderMarker+'</strong><span class="muted">'+esc(o.source==="web"?"وب‌سایت":o.source==="instagram_dm"?"دایرکت اینستاگرام":o.source||"—")+'</span></header><div class="admin-record-meta">'+meta+'</div><section class="admin-record-section"><div class="order-card-details">'+detailCells+'</div></section><section class="admin-record-section"><h4>عملیات سفارش</h4>'+actionControl("orders",o)+'</section></article>';
  }).join("");
  target.innerHTML=cards||'<div class="empty">هنوز پرونده‌ای ثبت نشده است.</div>';
 }
@@ -308,9 +310,16 @@ async function loadDashboard(){
  const combinedReservations=reservations.filter(r=>combinedIds.has(r.id));
  const standaloneReservations=reservations.filter(r=>!combinedIds.has(r.id));
  const standaloneOrders=orders.filter(o=>o.order_type!=="table_preorder");
- $("reservationColumnCount").textContent=fmt(standaloneReservations.length)+" پرونده";
- $("ordersColumnCount").textContent=fmt(standaloneOrders.length)+" پرونده";
- $("combinedColumnCount").textContent=fmt(combinedReservations.length)+" پرونده";
+ const reservationIds=reservations.map(r=>r.id);closedReservationIds=new Set();
+ if(reservationIds.length){const sessions=await db.from("table_sessions").select("reservation_id,status,settlement_status").in("reservation_id",reservationIds).eq("status","closed");if(sessions.error){$("dataArea").innerHTML='<div class="empty">بررسی پایان پرونده‌های میز ناموفق بود: '+esc(sessions.error.message)+'</div>';return;}for(const session of sessions.data||[])if(["settled","deposit_retained"].includes(session.settlement_status))closedReservationIds.add(session.reservation_id);}
+ const terminalReservationStatuses=["completed","rejected","cancelled","no_show"];
+ const isReservationOpen=r=>!terminalReservationStatuses.includes(r.status)&&!closedReservationIds.has(r.id);
+ const openStandaloneReservations=standaloneReservations.filter(isReservationOpen).length;
+ const openCombinedReservations=combinedReservations.filter(isReservationOpen).length;
+ const openStandaloneOrders=standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)).length;
+ $("reservationColumnCount").textContent=fmt(openStandaloneReservations)+" پرونده باز";
+ $("ordersColumnCount").textContent=fmt(openStandaloneOrders)+" پرونده باز";
+ $("combinedColumnCount").textContent=fmt(openCombinedReservations)+" پرونده باز";
  renderLaptopCards(standaloneReservations,"reservations",$("reservationsArea"));
  renderLaptopCards(standaloneOrders,"orders",$("ordersArea"));
  renderLaptopCards(combinedReservations,"reservations",$("combinedArea"));
@@ -368,11 +377,11 @@ function actionControl(kind,o){
  const canInitialApprove=canDecideReservation&&o.table_proposal_status!=="pending";
  const statusControl=kind==="reservations" ? (canDecideReservation
   ? '<select class="field action-select" data-kind="reservations" data-id="'+esc(o.id)+'" style="margin:0;padding:7px;direction:rtl;text-align:right"><option value="'+esc(o.status)+'" selected>'+esc(formatCell("status",o.status))+'</option><option value="initial_approve" '+(!canInitialApprove?'disabled':'')+'>تأیید اولیه و صدور یک فیش مشترک</option><option value="rejected">رد رزرو و سفارش همراه آن</option></select>'
-  : '<div class="hint" style="padding:8px">وضعیت رزرو: <strong>'+esc(formatCell("status",o.status))+'</strong><br>وضعیت پرداخت و تأیید نهایی فقط از مسیر بررسی فیش تغییر می‌کند.</div>')
+  : '<div class="hint" style="padding:8px">وضعیت رزرو: <strong>'+esc(formatCell("status",o.status))+'</strong><br>'+(o.checked_in_at?"حضور مشتری ثبت شده و پرونده در جریان است.":o.status==="approved"?"پرداخت تأیید شده است؛ در انتظار حضور مشتری.":"وضعیت پرداخت از بخش فیش همین پرونده پیگیری می‌شود.")+'</div>')
   : '<select class="field action-select" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin:0;padding:7px;direction:rtl;text-align:right">'+options.map(x=>'<option value="'+x[0]+'" '+(x[0]===current?'selected':'')+' >'+x[1]+'</option>').join("")+'</select>';
   const cancellationReview=kind==="reservations"&&o.cancellation_review_status==="pending"?'<div class="reservation-context"><strong>درخواست لغو رزرو همراه سفارش</strong><div>مشتری درخواست لغو رزرو و سفارش متصل را ثبت کرده است. تصمیم نهایی با مدیر است.</div><input class="field cancellation-review-note" data-id="'+esc(o.id)+'" maxlength="500" placeholder="یادداشت مدیر (اختیاری)"><button class="btn manager-cancellation-decision" data-id="'+esc(o.id)+'" data-approve="true">تأیید لغو · کسر ۲۰٪ جریمه و عودت ۸۰٪</button><button class="btn btn2 manager-cancellation-decision" data-id="'+esc(o.id)+'" data-approve="false">رد درخواست لغو</button></div>':"";
   const managerNoteInput=canDecideReservation?'<input class="field reservation-table-note" data-id="'+esc(o.id)+'" maxlength="500" placeholder="پیام یا دلیل مدیر برای مشتری (اختیاری)" style="width:100%;margin:4px 0;padding:7px">':'';
-  const combinedOrderOperations=kind==="reservations"&&context?.orders?.length?context.orders.filter(x=>x.order_type==="table_preorder"&&["accepted","preparing","ready","completed"].includes(x.status)).map(x=>'<div class="reservation-context"><strong>مدیریت آماده‌سازی سفارش مرتبط</strong>'+actionControl("orders",x)+'</div>').join(""):"";
+  const combinedOrderOperations=kind==="reservations"&&context?.orders?.length?context.orders.filter(x=>x.order_type==="table_preorder"&&["accepted","preparing","ready","completed"].includes(x.status)).map(x=>'<div class="reservation-context"><strong>مدیریت آماده‌سازی سفارش مرتبط</strong>'+(x.status==="accepted"?'<div class="hint">پرداخت تأیید شده است؛ پرونده در انتظار حضور مشتری است.</div>':actionControl("orders",x))+'</div>').join(""):"";
   return cancellationReview+sessionActions+'<div class="reservation-operations-wide">'+relatedHtml+combinedOrderOperations+depositInput+tableSelect+statusControl+managerNoteInput+(kind==="reservations"&&context?.payments?.some(p=>p.status==="submitted")?'<div class="hint" style="color:#f0bd73;font-weight:700">تأیید یا رد فیش از همین قسمت انجام می‌شود.</div>':'')+(kind==="reservations"&&!canDecideReservation?'':'<button class="btn save-action" data-kind="'+kind+'" data-id="'+esc(o.id)+'" style="margin-top:5px;padding:7px 10px">ثبت تصمیم مدیر</button>')+'</div>';
 }
 async function uploadProductImage(file,productId){
