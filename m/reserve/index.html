@@ -131,6 +131,11 @@ function setMode(next){
  : "در رزرو همراه سفارش، بیعانه و مبلغ سفارش با هم پرداخت می‌شوند؛ بیعانه در تسویه نهایی از حساب کسر می‌شود.";
  refreshTables();
 }
+let tableRefreshTimer=null;
+function scheduleTableRefresh(){
+ clearTimeout(tableRefreshTimer);
+ tableRefreshTimer=setTimeout(()=>refreshTables(),250);
+}
 async function refreshTables(){
  const seq=++requestSeq, date=toGregorianDate($("date").value),time=$("time").value,party=Number($("party").value),area=$("area").value;
  $("table").disabled=true;$("table").innerHTML='<option value="">در حال بررسی میزها…</option>';
@@ -153,7 +158,13 @@ async function refreshTables(){
  }catch(e){
   if(seq!==requestSeq)return;
   $("table").innerHTML='<option value="">بررسی میزها ناموفق بود</option>';
-  $("availabilityMessage").textContent="بررسی میزها انجام نشد: "+e.message;
+  $("availabilityMessage").textContent=({
+   BUSINESS_CLOSED:"کافه در این تاریخ تعطیل است.",
+   RESERVATION_OUTSIDE_HOURS:"این ساعت خارج از ساعت کاری رزرو است.",
+   RESERVATION_SLOT_IN_PAST:"زمان انتخابی گذشته است.",
+   AVAILABILITY_RATE_LIMITED:"درخواست‌های بررسی میز بیش از حد تکرار شده‌اند؛ کمی بعد دوباره تلاش کنید.",
+   AVAILABILITY_RATE_LIMIT_CHECK_FAILED:"ارتباط با سرویس بررسی میز موقتاً برقرار نیست."
+  }[e.message]||"بررسی میزها انجام نشد ("+e.message+").");
  }
 }
 // بررسی میزها به‌صورت خودکار با تغییر فیلدها انجام می‌شود.
@@ -162,7 +173,11 @@ $("table").addEventListener("change",()=>{
  if(value==="manager_review"){$("deposit").textContent="پس از تخصیص میز توسط مدیر تعیین می‌شود";return}
  $("deposit").textContent=value?money(option?.dataset.deposit):"—";
 });
-["date","time","party","area"].forEach(id=>$(id).addEventListener("change",refreshTables));
+["date","time","party","area"].forEach(id=>{
+ const field=$(id);
+ field.addEventListener("change",scheduleTableRefresh);
+ if(id==="date"||id==="party")field.addEventListener("input",scheduleTableRefresh);
+});
 $("noOrderMode").onclick=()=>setMode("reservation");
 $("withOrderMode").onclick=()=>setMode("table_preorder");
 $("reservationForm").addEventListener("submit",async e=>{
