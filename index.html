@@ -341,7 +341,7 @@ function renderWaiterSessionCards(rows,sessionMap,tableMap,staffMap,target,invoi
   const pending=orders.some(o=>["accepted","preparing","ready"].includes(o.status));
   const delivered=orders.some(o=>o.status==="completed");
   const active=["open","extension_requested"].includes(session.status);const status=!active?"بسته شد":pending?"انتظار تحویل":delivered?"تحویل شد":"—";
-  const waiter=orders.map(o=>o.created_by_name_snapshot).find(Boolean)||session.opened_by_name_snapshot||staffMap[session.opened_by_staff_id]||"نامشخص";
+  const waiter=session.opened_by_name_snapshot||staffMap[session.opened_by_staff_id]||orders.map(o=>o.created_by_name_snapshot).find(Boolean)||"نامشخص";
   const total=orders.reduce((sum,o)=>sum+Number(o.total_toman||0),0);
   const batches=orders.map((o,i)=>{
    const items=orderItemsByOrder[o.id]||[];
