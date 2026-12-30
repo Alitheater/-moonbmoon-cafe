@@ -178,9 +178,15 @@ $("table").addEventListener("change",()=>{
  field.addEventListener("change",scheduleTableRefresh);
  if(id==="date"||id==="party")field.addEventListener("input",scheduleTableRefresh);
 });
-$("noOrderMode").onclick=()=>const initialMode=new URLSearchParams(location.search).get("mode")==="table_preorder"?"table_preorder":"reservation";
-setMode(initialMode);
+const initialMode=new URLSearchParams(location.search).get("mode")==="table_preorder"?"table_preorder":"reservation";
+if(initialMode==="table_preorder"){
+ $("noOrderMode").closest(".mode").classList.add("hidden");
+ $("noOrderMode").closest(".card").querySelector(".muted").textContent="رزرو میز همراه سفارش غذا";
+ $("continue").textContent="انتخاب میز و ادامه به منو";
+}
+$("noOrderMode").onclick=()=>setMode("reservation");
 $("withOrderMode").onclick=()=>setMode("table_preorder");
+setMode(initialMode);
 $("reservationForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const name=$("fullName").value.trim(),phone=$("phone").value.trim(),tableId=$("table").value;
@@ -219,7 +225,7 @@ $("reservationForm").addEventListener("submit",async e=>{
  finally{button.disabled=false;button.textContent="ثبت رزرو بدون سفارش"}
 });
 const slot=nextSlot();$("date").value=toJalaliDate(slot.date);$("time").value=slot.time;
-setMode("reservation");
+setMode(initialMode);
 })();
 </script>
 </body></html>
