@@ -501,7 +501,14 @@ $("dataArea").addEventListener("click",async ev=>{
   await load();await stats();return;
  }
  if((kind==="orders"&&sel.value==="accepted")||(kind==="reservations"&&sel.value==="approved")){
-  alert("تأیید نهایی فقط پس از ارسال و بررسی فیش از بخش «پرداخت‌ها و فیش‌ها» انجام می‌شود.");b.disabled=false;b.textContent="ثبت تغییر";return;
+  const paymentQuery=kind==="reservations"
+   ?db.from("payments").select("id,status").eq("reservation_id",id).eq("status","approved").limit(1)
+   :db.from("payments").select("id,status").eq("order_id",id).eq("status","approved").limit(1);
+  const {data:approvedPayments,error:paymentCheckError}=await paymentQuery;
+  if(paymentCheckError||!approvedPayments?.length){
+   alert("برای تأیید نهایی، ابتدا فیش همین پرونده را در بخش «پرداخت و فیش همین پرونده» بررسی و تأیید کنید.");
+   b.disabled=false;b.textContent="ثبت تغییر";return;
+  }
  }
  const col=kind==="products"?"stock_status":"status";
  const changes=kind==="products"?{stock_status:sel.value,is_active:sel.value!=="hidden"}:{[col]:sel.value};
