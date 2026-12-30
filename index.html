@@ -328,6 +328,27 @@ function renderLaptopCards(rows,kind,target){
  }).join("");
  target.innerHTML=cards||'<div class="empty">هنوز پرونده‌ای ثبت نشده است.</div>';
 }
+
+function renderWaiterSessionCards(rows,sessionMap,tableMap,staffMap,target){
+ const grouped=new Map();
+ rows.forEach(o=>{if(!o.table_session_id)return;if(!grouped.has(o.table_session_id))grouped.set(o.table_session_id,[]);grouped.get(o.table_session_id).push(o);});
+ const cards=[...grouped.entries()].map(([sessionId,orders])=>{
+  const session=sessionMap[sessionId]||{},table=tableMap[session.table_id]||"نامشخص";
+  orders.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const pending=orders.some(o=>["accepted","preparing","ready"].includes(o.status));
+  const delivered=orders.some(o=>o.status==="completed");
+  const status=pending?"انتظار تحویل":delivered?"تحویل شد":"—";
+  const waiter=orders.map(o=>o.created_by_name_snapshot).find(Boolean)||session.opened_by_name_snapshot||staffMap[session.opened_by_staff_id]||"نامشخص";
+  const total=orders.reduce((sum,o)=>sum+Number(o.total_toman||0),0);
+  const batches=orders.map((o,i)=>{
+   const items=orderItemsByOrder[o.id]||[];
+   const state=["accepted","preparing","ready"].includes(o.status)?"انتظار تحویل":o.status==="completed"?"تحویل شد":formatCell("status",o.status);
+   return '<div class="payment-line"><strong>نوبت '+fmt(i+1)+'</strong> · '+tehranTime(o.created_at)+' · '+esc(o.created_by_name_snapshot||waiter)+'<br>'+items.map(x=>esc(x.product_name_snapshot)+' × '+fmt(x.quantity)).join("، ")+'<br><span class="muted">'+esc(state)+' · '+fmt(o.total_toman)+' تومان</span></div>';
+  }).join("");
+  return '<article class="admin-record"><div class="admin-record-head"><strong>میز '+esc(table)+'</strong><span class="column-count">'+esc(status)+'</span></div><div class="admin-record-meta">'+recordMeta("ویتر مسئول",waiter)+recordMeta("تعداد نوبت سفارش",fmt(orders.length))+recordMeta("جمع سفارش‌ها",fmt(total)+" تومان")+recordMeta("وضعیت حساب",session.status==="closed"?"بسته":"باز")+'</div><section class="admin-record-section"><h4>سوابق سفارش همین حساب</h4>'+batches+'</section></article>';
+ });
+ target.innerHTML=cards.length?cards.join(""):'<div class="empty">سفارش حضوری فعالی ثبت نشده است.</div>';
+}
 async function loadDashboard(){
  $("sectionTitle").textContent="مدیریت یکپارچه رزرو و سفارش";
  $("addProductToggle").classList.add("hidden");$("productFormHost").innerHTML="";
@@ -376,7 +397,7 @@ async function loadDashboard(){
  const combinedIds=new Set(reservations.filter(r=>(reservationContextById[r.id]?.orders||[]).some(o=>o.order_type==="table_preorder")).map(r=>r.id));
  const combinedReservations=reservations.filter(r=>combinedIds.has(r.id));
  const standaloneReservations=reservations.filter(r=>!combinedIds.has(r.id));
- const standaloneOrders=orders.filter(o=>o.order_type!=="table_preorder"&&o.source!=="waiter"&&o.order_type!=="in_person");const waiterOrders=orders.filter(o=>o.source==="waiter"&&o.table_session_id);if(waiterOrders.length){const waiterSessionIds=[...new Set(waiterOrders.map(o=>o.table_session_id))];const waiterSessionResult=await db.from("table_sessions").select("id,table_id,opened_by_staff_id,opened_by_name_snapshot").in("id",waiterSessionIds);if(waiterSessionResult.error){$("dataArea").innerHTML='<div class="empty">دریافت میز سفارش‌های ویتر ناموفق بود: '+esc(waiterSessionResult.error.message)+'</div>';return;}const waiterSessionMap=Object.fromEntries((waiterSessionResult.data||[]).map(x=>[x.id,x]));const waiterTableMap=Object.fromEntries((tableResult.data||[]).map(x=>[x.id,x.table_code]));const waiterStaffIds=[...new Set((waiterSessionResult.data||[]).map(x=>x.opened_by_staff_id).filter(Boolean))];let waiterStaffMap={};if(waiterStaffIds.length){const staffResult=await db.from("staff_profiles").select("user_id,display_name").in("user_id",waiterStaffIds);if(staffResult.error){$("dataArea").innerHTML='<div class="empty">دریافت نام ویترها ناموفق بود: '+esc(staffResult.error.message)+'</div>';return;}waiterStaffMap=Object.fromEntries((staffResult.data||[]).map(x=>[x.user_id,x.display_name]));}waiterOrders.forEach(o=>{const session=waiterSessionMap[o.table_session_id]||{};o.waiter_table_code=waiterTableMap[session.table_id]||"نامشخص";o.waiter_opened_by_name_snapshot=session.opened_by_name_snapshot||waiterStaffMap[session.opened_by_staff_id]||null;o.waiter_card_staff_name=o.created_by_name_snapshot||o.waiter_opened_by_name_snapshot||"نامشخص";});}
+ const standaloneOrders=orders.filter(o=>o.order_type!=="table_preorder"&&o.source!=="waiter"&&o.order_type!=="in_person");const waiterOrders=orders.filter(o=>o.source==="waiter"&&o.table_session_id);if(waiterOrders.length){const waiterSessionIds=[...new Set(waiterOrders.map(o=>o.table_session_id))];const waiterSessionResult=await db.from("table_sessions").select("id,table_id,opened_by_staff_id,opened_by_name_snapshot,status,opened_at,food_total_toman,charges_total_toman").in("id",waiterSessionIds);if(waiterSessionResult.error){$("dataArea").innerHTML='<div class="empty">دریافت میز سفارش‌های ویتر ناموفق بود: '+esc(waiterSessionResult.error.message)+'</div>';return;}const waiterSessionMap=Object.fromEntries((waiterSessionResult.data||[]).map(x=>[x.id,x]));const waiterTableMap=Object.fromEntries((tableResult.data||[]).map(x=>[x.id,x.table_code]));const waiterStaffIds=[...new Set((waiterSessionResult.data||[]).map(x=>x.opened_by_staff_id).filter(Boolean))];let waiterStaffMap={};if(waiterStaffIds.length){const staffResult=await db.from("staff_profiles").select("user_id,display_name").in("user_id",waiterStaffIds);if(staffResult.error){$("dataArea").innerHTML='<div class="empty">دریافت نام ویترها ناموفق بود: '+esc(staffResult.error.message)+'</div>';return;}waiterStaffMap=Object.fromEntries((staffResult.data||[]).map(x=>[x.user_id,x.display_name]));}waiterOrders.forEach(o=>{const session=waiterSessionMap[o.table_session_id]||{};o.waiter_table_code=waiterTableMap[session.table_id]||"نامشخص";o.waiter_opened_by_name_snapshot=session.opened_by_name_snapshot||waiterStaffMap[session.opened_by_staff_id]||null;o.waiter_card_staff_name=o.created_by_name_snapshot||o.waiter_opened_by_name_snapshot||"نامشخص";});}
  const reservationIds=reservations.map(r=>r.id);closedReservationIds=new Set();closedTableSessionIds=new Set();
  const sessions=await db.from("table_sessions").select("id,reservation_id,status,settlement_status").eq("status","closed").in("settlement_status",["settled","deposit_retained"]);if(sessions.error){$("dataArea").innerHTML='<div class="empty">بررسی پایان پرونده‌های میز ناموفق بود: '+esc(sessions.error.message)+'</div>';return;}for(const session of sessions.data||[]){closedTableSessionIds.add(session.id);if(session.reservation_id)closedReservationIds.add(session.reservation_id);}
  const terminalReservationStatuses=["completed","rejected","cancelled","no_show"];
@@ -386,10 +407,10 @@ async function loadDashboard(){
  const openStandaloneOrders=standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)).length;
  $("reservationColumnCount").textContent=fmt(openStandaloneReservations)+" پرونده باز";
  $("ordersColumnCount").textContent=fmt(openStandaloneOrders)+" پرونده باز";
- $("combinedColumnCount").textContent=fmt(openCombinedReservations)+" پرونده باز";$("waiterColumnCount").textContent=fmt(waiterOrders.length)+" نوبت سفارش";
+ $("combinedColumnCount").textContent=fmt(openCombinedReservations)+" پرونده باز";$("waiterColumnCount").textContent=fmt(new Set(waiterOrders.map(o=>o.table_session_id)).size)+" حساب میز";
  renderLaptopCards(standaloneReservations.filter(isReservationOpen),"reservations",$("reservationsArea"));
  renderLaptopCards(standaloneOrders.filter(o=>!["completed","rejected","cancelled"].includes(o.status)&&!closedTableSessionIds.has(o.table_session_id)),"orders",$("ordersArea"));
- renderLaptopCards(combinedReservations.filter(isReservationOpen),"reservations",$("combinedArea"));renderLaptopCards(waiterOrders,"orders",$("waiterArea"));const waiterNavButton=$("openWaiterOrders");if(waiterNavButton)waiterNavButton.onclick=async()=>{tab="waiter_orders";document.querySelectorAll(".nav .tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));await load()};
+ renderLaptopCards(combinedReservations.filter(isReservationOpen),"reservations",$("combinedArea"));renderWaiterSessionCards(waiterOrders,waiterSessionMap,waiterTableMap,waiterStaffMap,$("waiterArea"));const waiterNavButton=$("openWaiterOrders");if(waiterNavButton)waiterNavButton.onclick=async()=>{tab="waiter_orders";document.querySelectorAll(".nav .tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));await load()};
 }
 
 async function loadStaffProfiles(){
