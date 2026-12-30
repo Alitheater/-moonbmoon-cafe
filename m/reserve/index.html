@@ -30,6 +30,7 @@ input,select{display:block;width:100%;margin-top:5px;padding:12px;border:1px sol
 #deposit{font-size:18px;font-weight:800;color:#f0bd73}
 #message{white-space:pre-line;font-size:13px;color:#ddd;margin-top:12px}
 .success{border-color:#426b4c}
+.hidden{display:none!important}
 @media(max-width:600px){.wrap{padding:12px}.card{padding:14px}.fields{grid-template-columns:1fr}.wide{grid-column:auto}.mode{grid-template-columns:1fr}}
 </style>
 </head>
@@ -159,6 +160,10 @@ function setMode(next){
  mode=next;
  $("noOrderMode").classList.toggle("active",mode==="reservation");
  $("withOrderMode").classList.toggle("active",mode==="table_preorder");
+ $("noOrderMode").closest(".mode").classList.toggle("hidden",mode==="table_preorder");
+ $("noOrderMode").closest(".card").querySelector(".muted").textContent=mode==="table_preorder"
+  ?"رزرو میز همراه سفارش غذا؛ پس از انتخاب میز، محصولات را در منو به سبد اضافه کنید."
+  :"ابتدا نوع رزرو را انتخاب کنید. در هر دو مسیر، میز آزاد و مبلغ بیعانه پیش از ثبت درخواست نمایش داده می‌شود.";
  $("continue").textContent=mode==="reservation"?"ثبت رزرو بدون سفارش":"انتخاب میز و ادامه به منو";
  $("depositNote").textContent=mode==="reservation"
  ? "در رزرو بدون سفارش، بیعانه هزینه استفاده از میز برای ۳۰ دقیقه اولیه است و در صورت نداشتن سفارش عودت ندارد."
