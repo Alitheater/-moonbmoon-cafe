@@ -575,8 +575,19 @@ $("startOrder").addEventListener("click",()=>{$("content").scrollIntoView({behav
 $("search").addEventListener("input",e=>{term=e.target.value.trim().toLocaleLowerCase();renderProducts()});
 syncRequestFields();updateCart();await load();
 const params=new URLSearchParams(location.search);
+const combinedReservationFlow=params.get("reserve_with_order")==="1";
+if(combinedReservationFlow){
+ document.querySelector(".customer-entry-actions")?.classList.add("hidden");
+ document.querySelector(".head-actions .tag[href^='/m/reserve']")?.classList.add("hidden");
+ $("requestType").closest("label").classList.add("hidden");
+}
 const draftRaw=sessionStorage.getItem("moonbmoon_reservation_draft");
-if(draftRaw){
+if(combinedReservationFlow&&!draftRaw){
+ const banner=document.createElement("div");banner.className="status";
+ banner.textContent="اطلاعات رزرو پیدا نشد. برای رزرو همراه سفارش، لطفاً از ابتدا مسیر رزرو را انتخاب کنید.";
+ $("content").prepend(banner);
+}
+if(draftRaw&&combinedReservationFlow){
  try{
   const draft=JSON.parse(draftRaw);
   $("requestType").value="table_preorder";syncRequestFields();
