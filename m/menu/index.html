@@ -218,7 +218,11 @@ function openCheckout(){
 function closeCheckout(){$("checkoutModal").classList.remove("open")}
 $("cartButton").onclick=openCheckout;$("closeCheckout").onclick=closeCheckout;
 $("checkoutModal").addEventListener("click",e=>{if(e.target===$("checkoutModal"))closeCheckout()});
-let tableAvailabilityRequest=0;
+let tableAvailabilityRequest=0,tableAvailabilityTimer=null;
+function scheduleReservationTableRefresh(){
+ clearTimeout(tableAvailabilityTimer);
+ tableAvailabilityTimer=setTimeout(()=>refreshReservationTables(),250);
+}
 async function refreshReservationTables(){
  const select=$("reservationTable"),message=$("tableAvailabilityMessage");
  const date=toGregorianDate($("reserveDate").value),time=$("reserveTime").value,party=Number($("reservationParty").value),area=$("reservationArea").value;
@@ -237,7 +241,13 @@ async function refreshReservationTables(){
  }catch(err){
   if(request!==tableAvailabilityRequest)return;
   select.innerHTML='<option value="">بررسی میزها انجام نشد</option>';
-  message.textContent=({BUSINESS_CLOSED:"کافه در این تاریخ تعطیل است.",RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت رزرو است.",RESERVATION_SLOT_IN_PAST:"زمان انتخابی گذشته است."}[err.message]||"دریافت میزهای آزاد ممکن نشد؛ زمان را بررسی و دوباره تلاش کنید.");
+  message.textContent=({
+   BUSINESS_CLOSED:"کافه در این تاریخ تعطیل است.",
+   RESERVATION_OUTSIDE_HOURS:"این زمان خارج از ساعت رزرو است.",
+   RESERVATION_SLOT_IN_PAST:"زمان انتخابی گذشته است.",
+   AVAILABILITY_RATE_LIMITED:"درخواست‌های بررسی میز بیش از حد تکرار شده‌اند؛ یک دقیقه دیگر دوباره تلاش کنید.",
+   AVAILABILITY_RATE_LIMIT_CHECK_FAILED:"ارتباط با سرویس بررسی میز موقتاً برقرار نیست."
+  }[err.message]||"دریافت میزهای آزاد ممکن نشد ("+err.message+")؛ زمان را بررسی و دوباره تلاش کنید.");
  }finally{if(request===tableAvailabilityRequest&&select.options.length>1)select.disabled=false}
 }
 // بررسی میزها هنگام ورود به مرحله رزرو و تغییر مشخصات به‌صورت خودکار انجام می‌شود.
@@ -257,7 +267,11 @@ function syncRequestFields(){
  $("checkoutTitle").textContent=hasReservation?(hasOrder?"رزرو میز همراه سفارش":"رزرو میز"):"تکمیل سفارش";
 }
 $("requestType").addEventListener("change",()=>{if($("requestType").value!=="table_preorder")sessionStorage.removeItem("moonbmoon_reservation_draft");syncRequestFields();updateCart();if($("requestType").value==="delivery"){deliveryCoords=null;if(deliveryMarker&&deliveryMap)deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;$("confirmDeliveryLocation").checked=false;$("deliveryLocationStatus").textContent="نشانی را وارد کنید و GPS یا نقطه نقشه محل تحویل را ثبت کنید.";}const a=nextSlot("order"),b=nextSlot("reservation");$("orderDate").value=toJalaliDate(a.date);$("orderTime").value=a.time;$("reserveDate").value=toJalaliDate(b.date);$("reserveTime").value=b.time;if($("requestType").value==="reservation"||$("requestType").value==="table_preorder")refreshReservationTables();});
-["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>$(id).addEventListener("change",refreshReservationTables));
+["reserveDate","reserveTime","reservationParty","reservationArea"].forEach(id=>{
+ const field=$(id);
+ field.addEventListener("change",scheduleReservationTableRefresh);
+ if(id==="reserveDate"||id==="reservationParty")field.addEventListener("input",scheduleReservationTableRefresh);
+});
 
 function updateDeliveryLocationStatus(){
  const status=$("deliveryLocationStatus");
