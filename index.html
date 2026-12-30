@@ -344,7 +344,7 @@ async function loadDashboard(){
   const linkedOrderIds=relatedOrders.map(o=>o.id);
   const [reservationPayments,linkedPayments]=await Promise.all([
    db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,receipt_deadline_at,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("reservation_id",ids),
-   linkedOrderIds.length?db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("order_id",linkedOrderIds):Promise.resolve({data:[],error:null})
+   linkedOrderIds.length?db.from("payments").select("id,payment_type,amount_toman,status,receipt_path,note,reservation_id,order_id,receipt_deadline_at,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman").in("order_id",linkedOrderIds):Promise.resolve({data:[],error:null})
   ]);
   if(reservationPayments.error||linkedPayments.error){$("dataArea").innerHTML='<div class="empty">دریافت پرداخت‌های مرتبط با رزرو ناموفق بود.</div>';return}
   const paymentRows=[...(reservationPayments.data||[]),...(linkedPayments.data||[])].filter((p,i,all)=>all.findIndex(x=>x.id===p.id)===i);
