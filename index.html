@@ -67,7 +67,7 @@
 function bootSupabase(){
 const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
-const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 // Bind authentication controls before any dashboard setup that could throw.
 $("loginBtn").onclick=async()=>{const btn=$("loginBtn");$("loginError").textContent="";btn.disabled=true;btn.textContent="در حال ورود…";try{const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginError").textContent="ورود ناموفق: "+error.message;return}await enter(data.user)}catch(err){console.error("Login failed",err);$("loginError").textContent="ارتباط با سامانه یا بارگذاری پنل با مشکل روبه‌رو شد؛ صفحه را تازه‌سازی و دوباره تلاش کنید."}finally{btn.disabled=false;btn.textContent="ورود به پنل"}};
@@ -791,7 +791,7 @@ db.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
  function tryLoad(i){
   if(i>=urls.length){if(button){button.disabled=true;button.textContent="ورود به پنل";}if(error)error.textContent="کتابخانه اتصال بارگذاری نشد؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.";return;}
   const script=document.createElement("script");script.src=urls[i];
-  script.onload=()=>{if(window.supabase&&window.supabase.createClient){if(button){button.disabled=false;button.textContent="ورود به پنل";}bootSupabase();}else{script.remove();tryLoad(i+1);}};
+  script.onload=()=>{if(window.supabase&&window.supabase.createClient){try{bootSupabase();if(button){button.disabled=false;button.textContent="ورود به پنل";}}catch(err){console.error("Panel initialization failed",err);if(button){button.disabled=true;button.textContent="راه‌اندازی ناموفق";}if(error)error.textContent="پنل راه‌اندازی نشد: "+(err&&err.message?err.message:"خطای ناشناخته")+"؛ صفحه را تازه‌سازی کنید.";}}else{script.remove();tryLoad(i+1);}};
   script.onerror=()=>{script.remove();tryLoad(i+1);};document.head.appendChild(script);
  }
  tryLoad(0);
