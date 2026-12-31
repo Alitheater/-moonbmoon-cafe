@@ -571,8 +571,27 @@ async function checkRequestStatus(silent=false){
   const managerNote=reservationInfo.manager_note?"\nپیام مدیریت: "+reservationInfo.manager_note:(reservationInfo.table_proposal_note?"\nتوضیح پیشنهاد میز: "+reservationInfo.table_proposal_note:"");
   const rejectionNote=payment.status==="rejected"&&payment.note?"\nعلت رد فیش: "+payment.note:"";
   const approvedMessage=payment.status==="approved"&&reservationInfo.status==="approved"?"\nرزرو میز و سفارش شما هر دو تأیید نهایی شده‌اند.": "";
-  const paymentStateText=expiredPayment||reservationInfo.status==="cancelled"?"مهلت ۱۰ دقیقه‌ای ارسال فیش پایان یافت و درخواست شما به‌صورت خودکار لغو شد.":reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status);
+  const delivery=result.delivery||null;
+  const deliveryStateText=delivery?.status==="preparing"?"پرداخت تأیید شد؛ سفارش شما در حال آماده‌سازی است.":delivery?.status==="shipped"?"سفارش شما ارسال شده است. پس از دریافت بسته، گزینه «تحویل گرفتم» را بزنید.":delivery?.status==="completed"?"تحویل سفارش شما ثبت شد؛ سپاس از خرید شما.":"";
+  const paymentStateText=deliveryStateText||(expiredPayment||reservationInfo.status==="cancelled"?"مهلت ۱۰ دقیقه‌ای ارسال فیش پایان یافت و درخواست شما به‌صورت خودکار لغو شد.":reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status));
   $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+receiptDeadlineLine+refundLine;
+  if(delivery?.order_type==="delivery"&&delivery.status==="shipped"&&!delivery.customer_received_at){
+   $("followupResult").insertAdjacentHTML("beforeend",'<div id="deliveryReceiptControl" style="margin-top:12px"><button id="confirmDeliveryReceived" class="add-btn" type="button">تحویل گرفتم</button><div class="muted" style="margin-top:6px">این گزینه را فقط پس از دریافت کامل سفارش و اقلام آن بزنید.</div></div>');
+   $("confirmDeliveryReceived").onclick=async()=>{
+    const button=$("confirmDeliveryReceived");
+    if(!confirm("آیا سفارش و تمام اقلام آن را دریافت کرده‌اید؟"))return;
+    button.disabled=true;button.textContent="در حال ثبت دریافت…";
+    try{
+     const response=await fetch(RECEIPT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"confirm_delivery_received",request_key:key})});
+     const answer=await response.json().catch(()=>({}));
+     if(!response.ok||!answer.ok)throw new Error(answer.error||"DELIVERY_CONFIRMATION_FAILED");
+     await checkRequestStatus(true);
+    }catch(err){
+     $("followupResult").insertAdjacentText("beforeend","\\nثبت دریافت انجام نشد: "+err.message);
+     button.disabled=false;button.textContent="تحویل گرفتم";
+    }
+   };
+  }
   appendCancellationControl(result.cancellation,key);
   if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!expiredPayment&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
   await appendFinalInvoice(key);
