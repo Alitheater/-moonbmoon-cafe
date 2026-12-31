@@ -69,6 +69,8 @@ const URL="https://lwupavsbgymdzxfgkpgk.supabase.co";
 const KEY="sb_publishable_Tb1S8lYx_lPJELVreh6daA_QajZOTaS";
 const db=window.supabase.createClient(URL,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
+// Bind login before the rest of the dashboard initializes, so a later UI error cannot leave the button inert.
+
 const configs={
  reservations:{table:"reservations",select:"id,requested_date,requested_time,party_size,requested_area,table_id,proposed_table_id,table_proposal_status,table_proposal_note,deposit_toman,status,customer_note,request_key,linked_order_id,arrival_deadline_at,checked_in_at,manager_no_show_decision,manager_note,created_at,cancellation_request_at,cancellation_review_status,cancellation_reviewed_at,cancellation_review_note,cancellation_refund_total_toman,cancellation_penalty_toman,cancellation_refund_amount_toman",heads:["تاریخ","ساعت","نفرات","بخش","وضعیت پیشنهاد میز","بیعانه (تومان)","وضعیت","مهلت حضور","ثبت حضور","یادداشت مشتری","ثبت"],actions:true},
  orders:{table:"orders",select:"id,order_type,status,subtotal_toman,delivery_fee_toman,packaging_fee_toman,total_toman,requested_for,shipped_at,customer_received_at,delivered_at,reservation_id,table_session_id,request_key,created_at,final_note,delivery_address,delivery_lat,delivery_long,delivery_location_confirmed,source,created_by_staff_id,created_by_name_snapshot",heads:["نوع","وضعیت","مبلغ (تومان)","زمان","اقلام سفارش","نشانی و توضیحات","مبدأ"],actions:true},
