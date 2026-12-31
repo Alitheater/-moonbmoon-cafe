@@ -117,7 +117,7 @@ let db,categories=[],products=[],selected="all",term="",cart={};
 const params=new URLSearchParams(location.search);
 const combinedReservationFlow=params.get("reserve_with_order")==="1";
 let deliveryCoords=null,deliveryMap=null,deliveryMarker=null,deliveryZone={},feeSettings={delivery_fee_toman:0,packaging_fee_toman:0,minimum_order_toman:0};
-let arrivalRefreshTimer=null;
+let arrivalRefreshTimer=null,trackingStatusInFlight=false,lastTrackingSnapshot="";
 let publicHours={
  business_hours:{saturday_thursday:{open:"12:30",close:"24:00"},friday:{open:"17:00",close:"24:00"}},
  delivery_hours:{saturday_thursday:{open:"13:00",close:"23:00"},friday:{open:"17:00",close:"23:00"}},
@@ -500,19 +500,24 @@ async function appendFinalInvoice(key){
  }catch(_){}
 }
 async function checkRequestStatus(silent=false){
+ if(trackingStatusInFlight)return;
  const key=$("trackingKey").value.trim();
  $("receiptPanel").classList.add("hidden");
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)){
   $("followupResult").textContent="کد پیگیری معتبر نیست.";return;
  }
  if(!silent){$("checkTracking").disabled=true;$("followupResult").textContent="در حال بررسی وضعیت…";}
+ trackingStatusInFlight=true;
  try{
   const response=await fetch(RECEIPT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",request_key:key})});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"بررسی وضعیت انجام نشد.");
+  const snapshot=JSON.stringify({request_status:result.request_status,payment:result.payment,reservation:result.reservation,table_proposal:result.table_proposal,cancellation:result.cancellation,arrival:result.arrival,payment_breakdown:result.payment_breakdown,delivery:result.delivery,order_status:result.order_status});
+  if(silent&&snapshot===lastTrackingSnapshot)return;
+  lastTrackingSnapshot=snapshot;
   const payment=result.payment;
   const arrivalMessage=result.arrival?.message||"";
-   if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);if(document.visibilityState==="visible"&&valid)checkRequestStatus(true)},3000);
+   if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);if(document.visibilityState==="visible"&&valid)checkRequestStatus(true)},15000);
   if(!payment){
    const states={pending:"در انتظار بررسی اولیه مدیریت.",urgent_review:"در صف بررسی فوری مدیریت.",awaiting_payment:"در انتظار آماده‌سازی اطلاعات پرداخت.",payment_submitted:"فیش ارسال شده و در انتظار بررسی مدیریت.",approved:"رزرو و سفارش تأیید نهایی شده‌اند.",rejected:"درخواست رزرو و سفارش توسط مدیریت رد شده است.",no_show:"رزرو به دلیل عدم حضور لغو شده است؛ بیعانه مسترد نمی‌شود."};
    const proposal=result.table_proposal;
@@ -598,7 +603,7 @@ async function checkRequestStatus(silent=false){
   if((payment.status==="awaiting_receipt"||payment.status==="rejected")&&!expiredPayment&&!["rejected","cancelled","completed","no_show"].includes(reservationInfo.status))$("receiptPanel").classList.remove("hidden");
   await appendFinalInvoice(key);
  }catch(err){if(!silent)$("followupResult").textContent="خطا: "+err.message}
- finally{if(!silent)$("checkTracking").disabled=false}
+ finally{trackingStatusInFlight=false;if(!silent)$("checkTracking").disabled=false}
 }
 $("checkTracking").addEventListener("click",checkRequestStatus);
 $("sendReceipt").addEventListener("click",async()=>{
