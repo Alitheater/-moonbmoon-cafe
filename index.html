@@ -787,12 +787,15 @@ db.auth.getSession().then(({data})=>{if(data.session)enter(data.session.user)});
 (function loadSupabase(){
  const urls=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
  const button=document.getElementById("loginBtn"), error=document.getElementById("loginError");
- if(button){button.disabled=true;button.textContent="در حال آماده‌سازی…";}
+ if(button){button.disabled=false;button.textContent="در حال آماده‌سازی اتصال…";button.onclick=()=>{if(error)error.textContent="اتصال هنوز آماده نشده است؛ چند ثانیه صبر کنید. اگر پیام خطا نمایش داده شد، متن آن را برای پشتیبانی ارسال کنید.";};}
+ let finished=false;
+ function fail(){if(finished)return;finished=true;if(button){button.disabled=true;button.textContent="اتصال برقرار نشد";}if(error)error.textContent="کتابخانه ورود از هیچ‌یک از دو سرور بارگذاری نشد. احتمالاً دسترسی شبکه به سرویس اتصال مسدود است؛ لطفاً بعداً دوباره تلاش کنید.";}
  function tryLoad(i){
-  if(i>=urls.length){if(button){button.disabled=true;button.textContent="ورود به پنل";}if(error)error.textContent="کتابخانه اتصال بارگذاری نشد؛ اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.";return;}
-  const script=document.createElement("script");script.src=urls[i];
-  script.onload=()=>{if(window.supabase&&window.supabase.createClient){try{bootSupabase();if(button){button.disabled=false;button.textContent="ورود به پنل";}}catch(err){console.error("Panel initialization failed",err);if(button){button.disabled=true;button.textContent="راه‌اندازی ناموفق";}if(error)error.textContent="پنل راه‌اندازی نشد: "+(err&&err.message?err.message:"خطای ناشناخته")+"؛ صفحه را تازه‌سازی کنید.";}}else{script.remove();tryLoad(i+1);}};
-  script.onerror=()=>{script.remove();tryLoad(i+1);};document.head.appendChild(script);
+  if(i>=urls.length){fail();return;}
+  const script=document.createElement("script");script.src=urls[i];let settled=false;
+  const timer=setTimeout(()=>{if(settled)return;settled=true;script.remove();tryLoad(i+1);},10000);
+  script.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);if(window.supabase&&window.supabase.createClient){try{bootSupabase();finished=true;if(button){button.disabled=false;button.textContent="ورود به پنل";}if(error)error.textContent="";}catch(err){console.error("Panel initialization failed",err);finished=true;if(button){button.disabled=true;button.textContent="راه‌اندازی ناموفق";}if(error)error.textContent="پنل راه‌اندازی نشد: "+(err&&err.message?err.message:"خطای ناشناخته")+"؛ صفحه را تازه‌سازی کنید.";}}else{script.remove();tryLoad(i+1);}};
+  script.onerror=()=>{if(settled)return;settled=true;clearTimeout(timer);script.remove();tryLoad(i+1);};document.head.appendChild(script);
  }
  tryLoad(0);
 })();
