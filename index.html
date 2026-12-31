@@ -170,7 +170,7 @@ function scheduleRealtimeRefresh(){
  clearTimeout(realtimeRefreshTimer);
  const wait=Math.max(700,realtimeActivityUntil-Date.now());
  if(wait>700)realtimeQueued=true;
- realtimeRefreshTimer=setTimeout(async()=>{if(document.visibilityState!=="visible")return;if(Date.now()<realtimeActivityUntil){scheduleRealtimeRefresh();return;}const focused=document.activeElement;if(focused&&$("dataArea").contains(focused)&&/^(INPUT|SELECT|TEXTAREA)$/.test(focused.tagName)){realtimeQueued=true;return;}realtimeQueued=false;await Promise.all([stats(),load()]);},wait);
+ realtimeRefreshTimer=setTimeout(async()=>{if(document.visibilityState!=="visible")return;if(Date.now()<realtimeActivityUntil){scheduleRealtimeRefresh();return;}const focused=document.activeElement;if(focused&&$("dataArea").contains(focused)&&/^(INPUT|SELECT|TEXTAREA)$/.test(focused.tagName)){realtimeQueued=true;return;}realtimeQueued=false;const waiterScroll=currentRole==="waiter"?{x:window.scrollX,y:window.scrollY}:null;const waiterActivityAtStart=realtimeActivityUntil;await Promise.all([stats(),load()]);if(waiterScroll&&currentRole==="waiter"&&realtimeActivityUntil===waiterActivityAtStart)window.scrollTo(waiterScroll.x,waiterScroll.y);},wait);
 }
 function deferRealtimeDuringWork(){
  realtimeActivityUntil=Date.now()+5*60*1000;
@@ -187,7 +187,7 @@ function connectRealtime(){
  // Keep WebSocket updates primary and reconcile any missed event periodically.
  realtimeFallbackTimer=setInterval(scheduleRealtimeRefresh,15000);
 }
-$("app").addEventListener("pointerdown",deferRealtimeDuringWork,true);$("app").addEventListener("keydown",deferRealtimeDuringWork,true);$("app").addEventListener("input",deferRealtimeDuringWork,true);$("app").addEventListener("change",deferRealtimeDuringWork,true);
+$("app").addEventListener("pointerdown",deferRealtimeDuringWork,true);$("app").addEventListener("keydown",deferRealtimeDuringWork,true);$("app").addEventListener("input",deferRealtimeDuringWork,true);$("app").addEventListener("change",deferRealtimeDuringWork,true);$("app").addEventListener("wheel",()=>{if(currentRole==="waiter")deferRealtimeDuringWork()},{passive:true,capture:true});
  $("dataArea").addEventListener("focusout",()=>{if(realtimeQueued)setTimeout(scheduleRealtimeRefresh,300)},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")scheduleRealtimeRefresh()});
 function renderTableCells(o){
