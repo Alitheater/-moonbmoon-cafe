@@ -572,7 +572,7 @@ async function checkRequestStatus(silent=false){
   const rejectionNote=payment.status==="rejected"&&payment.note?"\nعلت رد فیش: "+payment.note:"";
   const approvedMessage=payment.status==="approved"&&reservationInfo.status==="approved"?"\nرزرو میز و سفارش شما هر دو تأیید نهایی شده‌اند.": "";
   const delivery=result.delivery||null;
-  const deliveryStateText=delivery?.status==="preparing"?"پرداخت تأیید شد؛ سفارش شما در حال آماده‌سازی است.":delivery?.status==="shipped"?"سفارش شما ارسال شده است. پس از دریافت بسته، گزینه «تحویل گرفتم» را بزنید.":delivery?.status==="completed"?"تحویل سفارش شما ثبت شد؛ سپاس از خرید شما.":"";
+  const deliveryStateText=delivery?.status==="preparing"?"پرداخت تأیید شد؛ سفارش شما در حال آماده‌سازی است.":delivery?.status==="shipped"&&delivery?.customer_received_at?"دریافت سفارش شما ثبت شد و اکنون در انتظار تأیید مدیر کافه است. اگر مدیر تا ۵ دقیقه تأیید نکند، سفارش به‌صورت خودکار بسته می‌شود.":delivery?.status==="shipped"?"سفارش شما ارسال شده است. پس از دریافت بسته، گزینه «تحویل گرفتم» را بزنید.":delivery?.status==="completed"?"تحویل سفارش شما ثبت و حساب سفارش بسته شد؛ سپاس از خرید شما.":"";
   const paymentStateText=deliveryStateText||(expiredPayment||reservationInfo.status==="cancelled"?"مهلت ۱۰ دقیقه‌ای ارسال فیش پایان یافت و درخواست شما به‌صورت خودکار لغو شد.":reservationInfo.status==="rejected"?"درخواست رزرو و سفارش توسط مدیریت رد شده است.":(states[payment.status]||"وضعیت پرداخت: "+payment.status));
   $("followupResult").textContent=paymentStateText+breakdownText+tableLine+managerNote+rejectionNote+approvedMessage+(arrivalMessage?"\n\n"+arrivalMessage:"")+receiptDeadlineLine+refundLine;
   if(delivery?.order_type==="delivery"&&delivery.status==="shipped"&&!delivery.customer_received_at){
