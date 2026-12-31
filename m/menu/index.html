@@ -273,7 +273,7 @@ function syncRequestFields(){
  $("orderFields").classList.toggle("hidden",!hasOrder);
  $("reservationFields").classList.toggle("hidden",!hasReservation);
  $("addressField").classList.toggle("hidden",type!=="delivery");
- const manualOrderSchedule=type==="delivery";
+ const manualOrderSchedule=false;
  $("orderDateField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderTimeField").classList.toggle("hidden",!manualOrderSchedule);
  $("orderDate").required=manualOrderSchedule;$("orderTime").required=manualOrderSchedule;
@@ -345,7 +345,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
  const items=Object.entries(cart).filter(([id,x])=>x.quantity>0).map(([product_id,x])=>({product_id,quantity:x.quantity}));
  const hasOrder=type!=="reservation",hasReservation=type==="reservation"||type==="table_preorder";
  if(hasReservation&&!toGregorianDate(String(fd.get("reserve_date")||""))){$("checkoutMessage").textContent="تاریخ رزرو را به‌صورت شمسی و معتبر وارد کنید؛ نمونه: ۱۴۰۵/۱۰/۰۸";return}
- if(type==="delivery"&&!toGregorianDate(String(fd.get("order_date")||""))){$("checkoutMessage").textContent="تاریخ دریافت را به‌صورت شمسی و معتبر وارد کنید؛ نمونه: ۱۴۰۵/۱۰/۰۸";return}
+ if(false&&type==="delivery"&&!toGregorianDate(String(fd.get("order_date")||""))){$("checkoutMessage").textContent="تاریخ دریافت را به‌صورت شمسی و معتبر وارد کنید؛ نمونه: ۱۴۰۵/۱۰/۰۸";return}
  if(hasReservation&&!String(fd.get("table_id")||"")){$("checkoutMessage").textContent="یک میز آزاد انتخاب کنید یا در صورت نبود میز، گزینه بررسی توسط مدیر مجموعه را انتخاب کنید.";return}
  if(hasOrder&&!items.length){$("checkoutMessage").textContent="برای ثبت سفارش، ابتدا محصولی به سبد اضافه کنید.";return}
  if(type==="delivery"&&!String(fd.get("delivery_address")||"").trim()){$("checkoutMessage").textContent="نشانی تحویل را وارد کنید.";return}
@@ -362,8 +362,8 @@ $("checkoutForm").addEventListener("submit",async e=>{
  };
  if(hasOrder)payload.order={
   order_type:type,
-  requested_date:type==="pickup"?null:type==="table_preorder"?toGregorianDate(String(fd.get("reserve_date"))):toGregorianDate(String(fd.get("order_date"))),
-  requested_time:type==="pickup"?null:type==="table_preorder"?String(fd.get("reserve_time")):String(fd.get("order_time")),
+  requested_date:type==="pickup"||type==="delivery"?null:type==="table_preorder"?toGregorianDate(String(fd.get("reserve_date"))):toGregorianDate(String(fd.get("order_date"))),
+  requested_time:type==="pickup"||type==="delivery"?null:type==="table_preorder"?String(fd.get("reserve_time")):String(fd.get("order_time")),
   delivery_address:type==="delivery"?String(fd.get("delivery_address")||"").trim():null,
   delivery_lat:type==="delivery"?deliveryCoords.lat:null,
   delivery_long:type==="delivery"?deliveryCoords.lon:null,
@@ -385,8 +385,9 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw new Error(result.error||"ثبت درخواست انجام نشد.");
   cart={};deliveryCoords=null;deliveryMarker=null;if(deliveryMap){deliveryMap.remove();deliveryMap=null;}$("deliveryMap").classList.add("hidden");$("confirmDeliveryLocation").checked=false;sessionStorage.removeItem("moonbmoon_reservation_draft");updateCart();form.reset();syncRequestFields();$("deliveryLocationStatus").textContent="برای ارسال با پیک، نشانی دقیق و نقطه محل تحویل را ثبت کنید.";closeCheckout();
-  const pickupTime=type==="pickup"&&result.requested_for?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(new Date(result.requested_for)):"";
-  $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+(pickupTime?'<br>زمان آماده‌شدن سفارش: '+esc(pickupTime):"")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
+  const pickupTime=(type==="pickup"||type==="delivery")&&result.requested_for?new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Tehran"}).format(new Date(result.requested_for)):"";
+   const scheduleLabel=type==="delivery"?"زمان تخمینی تحویل با پیک":"زمان آماده‌شدن سفارش";
+  $("trackingKey").value=payload.request_key; $("followupResult").textContent="کد پیگیری شما: "+payload.request_key+"\nاین کد را برای ارسال فیش پس از تأیید اولیه نگه دارید."; $("content").innerHTML='<div class="status">درخواست شما ثبت شد.<br>کد سفارش: '+esc(result.order_id||"—")+(pickupTime?'<br>'+esc(scheduleLabel)+': '+esc(pickupTime):"")+'<br>کد رزرو: '+esc(result.reservation_id||"—")+'<br>کد پیگیری: '+esc(payload.request_key)+'<br>برای مشاهده وضعیت یا پاسخ به پیشنهاد میز جایگزین، از بخش «پیگیری درخواست» استفاده کنید.</div>';
   checkRequestStatus();
  }catch(err){
   const messages={
