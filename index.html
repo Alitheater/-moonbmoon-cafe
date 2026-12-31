@@ -59,7 +59,7 @@
 <section id="app" class="hidden">
 <div class="top"><div><h2 style="margin:0">داشبورد</h2><small id="userLabel" class="muted"></small></div><a href="/m/menu" target="_blank" rel="noopener" class="btn btn2" style="text-decoration:none">مشاهده منوی مشتری</a><button id="logout" class="btn btn2">خروج</button></div>
 <div class="grid"><div class="stat"><strong id="reservationsCount">—</strong><span>درخواست‌های رزرو</span></div><div class="stat"><strong id="ordersCount">—</strong><span>سفارش‌ها</span></div><div class="stat"><strong id="customersCount">—</strong><span>مشتریان</span></div><div class="stat"><strong id="productsCount">—</strong><span>محصولات فعال</span></div></div>
-<nav class="nav"><button class="tab active" data-tab="dashboard">رزرو میز، سفارش و رزرو همراه سفارش <span class="tab-badge" id="dashboardBadge"></span></button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab hidden" id="waiterOrdersTab" data-tab="waiter_orders">سفارش ویتر</button><button class="tab" data-tab="final_invoices">گزارش فروش روزانه و فاکتورها</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button><button class="tab hidden" id="staffTab" data-tab="staff">مدیریت کارکنان</button></nav>
+<nav class="nav"><button class="tab active" data-tab="dashboard">رزرو میز، سفارش و رزرو همراه سفارش <span class="tab-badge" id="dashboardBadge"></span></button><button class="tab" data-tab="products">منو و محصولات</button><button class="tab" data-tab="tables">میزها</button><button class="tab" data-tab="table_sessions">حساب باز میزها</button><button class="tab hidden" id="waiterOrdersTab" data-tab="waiter_orders">سفارش ویتر</button><button class="tab" data-tab="final_invoices">گزارش فروش روزانه و فاکتورها</button><button class="tab" data-tab="delivery_archive">آرشیو سفارش‌های پیک</button><button class="tab" data-tab="customers">مشتریان</button><button class="tab hidden" id="settingsTab" data-tab="settings">تنظیمات سفارش</button><button class="tab hidden" id="staffTab" data-tab="staff">مدیریت کارکنان</button></nav>
 <section class="card"><div class="top"><h3 id="sectionTitle" style="margin:0">پرونده‌های رزرو و سفارش</h3><div class="section-actions"><button id="addProductToggle" class="btn hidden">افزودن محصول</button><button id="refresh" class="btn btn2">به‌روزرسانی</button></div></div><div id="productFormHost"></div><div id="dataArea" class="tablewrap"><div class="empty">در حال دریافت اطلاعات…</div></div></section>
 <p class="hint">مدیریت رزروها، سفارش‌ها، محصولات و حساب میزها از همین پنل انجام می‌شود. بررسی پرداخت رزرو همراه سفارش داخل پرونده مشترک انجام می‌شود.</p>
 </section></main>
@@ -78,7 +78,7 @@ const configs={
  payments:{table:"payments",select:"id,payment_type,amount_toman,status,request_key,order_id,reservation_id,receipt_path,note,created_at,refund_deadline_at,refunded_at,refund_amount_toman,cancellation_penalty_toman",heads:["نوع پرداخت","مبلغ (تومان)","وضعیت فیش","توضیح مدیر","زمان ثبت"],actions:true}
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
-titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها";titles.waiter_orders="سفارش ویتر و حساب‌های حضوری";titles.final_invoices="گزارش فروش روزانه و فاکتورهای نهایی";titles.staff="مدیریت دسترسی کارکنان";
+titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها";titles.waiter_orders="سفارش ویتر و حساب‌های حضوری";titles.final_invoices="گزارش فروش روزانه و فاکتورهای نهایی";titles.delivery_archive="آرشیو سفارش‌های پیک و تحویل‌شده";titles.staff="مدیریت دسترسی کارکنان";
 let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let closedTableSessionIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
@@ -247,6 +247,30 @@ async function loadFinalInvoices(){
  await refreshReport();
 }
 
+async function loadDeliveryArchive(){
+ $("sectionTitle").textContent=titles.delivery_archive;
+ $("addProductToggle").classList.add("hidden");$("productFormHost").innerHTML="";
+ $("dataArea").className="tablewrap";
+ $("dataArea").innerHTML='<div class="empty">در حال دریافت سوابق سفارش‌های پیک…</div>';
+ const result=await db.from("orders").select("id,customer_id,status,total_toman,requested_for,shipped_at,customer_received_at,delivered_at,created_at,delivery_address,final_note").eq("order_type","delivery").eq("status","completed").order("customer_received_at",{ascending:false}).limit(500);
+ if(result.error){$("dataArea").innerHTML='<div class="empty">دریافت آرشیو سفارش‌های پیک ناموفق بود: '+esc(result.error.message)+'</div>';return;}
+ const orders=result.data||[],ids=orders.map(x=>x.id),customerIds=[...new Set(orders.map(x=>x.customer_id).filter(Boolean))];
+ const [itemsResult,customersResult]=await Promise.all([
+  ids.length?db.from("order_items").select("order_id,product_name_snapshot,quantity,line_total_toman").in("order_id",ids):Promise.resolve({data:[],error:null}),
+  customerIds.length?db.from("customers").select("id,full_name,phone").in("id",customerIds):Promise.resolve({data:[],error:null})
+ ]);
+ if(itemsResult.error||customersResult.error){$("dataArea").innerHTML='<div class="empty">دریافت جزئیات آرشیو ناموفق بود.</div>';return;}
+ const itemsByOrder={};(itemsResult.data||[]).forEach(x=>(itemsByOrder[x.order_id]??=[]).push(x));
+ const customerMap=Object.fromEntries((customersResult.data||[]).map(x=>[x.id,x]));
+ const render=()=>{
+  const term=$("deliveryArchiveSearch").value.trim().toLowerCase();
+  const rows=orders.filter(o=>{const c=customerMap[o.customer_id]||{};return [c.full_name,c.phone,o.delivery_address,o.id].some(v=>String(v||"").toLowerCase().includes(term));});
+  $("deliveryArchiveCount").textContent=fmt(rows.length)+" سفارش";
+  $("deliveryArchiveRows").innerHTML=rows.map(o=>{const c=customerMap[o.customer_id]||{};const itemText=(itemsByOrder[o.id]||[]).map(x=>esc(x.product_name_snapshot)+" × "+fmt(x.quantity)+" · "+fmt(x.line_total_toman)+" تومان").join("<br>");return '<tr><td>'+esc(o.id.slice(0,8))+'</td><td>'+esc(c.full_name||"—")+'<br>'+esc(c.phone||"—")+'</td><td>'+(itemText||"—")+'</td><td>'+fmt(o.total_toman)+' تومان</td><td>'+tehranTime(o.requested_for)+'</td><td>'+tehranTime(o.shipped_at)+'</td><td>'+tehranTime(o.customer_received_at||o.delivered_at)+'</td><td>'+esc(o.delivery_address||"—")+(o.final_note?'<hr>'+esc(o.final_note):"")+'</td></tr>';}).join("")||'<tr><td colspan="8" class="empty">سفارشی در آرشیو پیدا نشد.</td></tr>';
+ };
+ $("dataArea").innerHTML='<div class="section-actions" style="margin-bottom:12px"><input class="field" id="deliveryArchiveSearch" type="search" placeholder="جست‌وجوی نام، تلفن، نشانی یا کد سفارش" style="max-width:420px;margin:0"><span class="hint" id="deliveryArchiveCount"></span></div><table><thead><tr><th>کد سفارش</th><th>مشتری</th><th>اقلام</th><th>مبلغ کل</th><th>زمان ثبت و تحویل تخمینی</th><th>زمان ارسال</th><th>تأیید دریافت مشتری</th><th>نشانی و توضیحات</th></tr></thead><tbody id="deliveryArchiveRows"></tbody></table>';
+ $("deliveryArchiveSearch").oninput=render;render();
+}
 async function loadTableSessions(mode="all"){
  $("sectionTitle").textContent=mode==="waiter"?titles.waiter_orders:titles.table_sessions;$("addProductToggle").classList.add("hidden");$("productFormHost").innerHTML="";$("dataArea").innerHTML='<div class="empty">در حال دریافت حساب‌های میز…</div>';
  const [sr,tr,pr]=await Promise.all([
@@ -512,6 +536,7 @@ async function load(){
  if(tab==="table_sessions"){await loadTableSessions("all");return;}
  if(tab==="waiter_orders"){await loadTableSessions("waiter");return;}
  if(tab==="final_invoices"){await loadFinalInvoices();return;}
+  if(tab==="delivery_archive"){await loadDeliveryArchive();return;}
  if(tab==="settings"){if(currentRole!=="owner"){tab="table_sessions";await loadTableSessions();return;}await loadSettings();return;}
  const c=configs[tab];$("sectionTitle").textContent=titles[tab];$("addProductToggle").classList.toggle("hidden",tab!=="products"&&tab!=="tables");$("addProductToggle").textContent=tab==="tables"?"افزودن میز":"افزودن محصول";if(tab!=="products"&&tab!=="tables"){$("productFormHost").dataset.open="0";$("productFormHost").innerHTML="";}$("dataArea").innerHTML='<div class="empty">در حال دریافت اطلاعات…</div>';if(tab==="products"){const cats=await db.from("menu_categories").select("id,name").eq("is_active",true).order("sort_order");if(cats.error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت دسته‌بندی‌ها: '+esc(cats.error.message)+'</div>';return}categoryOptions=cats.data||[];renderProductForm()}let {data,error}=await db.from(c.table).select(c.select).order("created_at",{ascending:false}).limit(100);if(error){$("dataArea").innerHTML='<div class="empty">خطا در دریافت: '+esc(error.message)+'</div>';return}
  if(tab==="payments"&&data?.length){
