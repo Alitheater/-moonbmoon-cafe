@@ -502,7 +502,7 @@ async function appendFinalInvoice(key){
 async function checkRequestStatus(silent=false){
  if(trackingStatusInFlight)return;
  const key=$("trackingKey").value.trim();
- $("receiptPanel").classList.add("hidden");
+ if(!silent)$("receiptPanel").classList.add("hidden");
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)){
   $("followupResult").textContent="کد پیگیری معتبر نیست.";return;
  }
@@ -515,6 +515,7 @@ async function checkRequestStatus(silent=false){
   const snapshot=JSON.stringify({request_status:result.request_status,payment:result.payment,reservation:result.reservation,table_proposal:result.table_proposal,cancellation:result.cancellation,arrival:result.arrival,payment_breakdown:result.payment_breakdown,delivery:result.delivery,order_status:result.order_status});
   if(silent&&snapshot===lastTrackingSnapshot)return;
   lastTrackingSnapshot=snapshot;
+  $("receiptPanel").classList.add("hidden");
   const payment=result.payment;
   const arrivalMessage=result.arrival?.message||"";
    if(!arrivalRefreshTimer)arrivalRefreshTimer=setInterval(()=>{const current=$("trackingKey").value.trim();const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(current);if(document.visibilityState==="visible"&&valid)checkRequestStatus(true)},15000);
