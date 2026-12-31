@@ -84,7 +84,7 @@ const configs={
 };
 const titles={reservations:"رزروهای اخیر",orders:"سفارش‌های اخیر",products:"منو و محصولات",tables:"وضعیت میزها",customers:"مشتریان"};
 titles.settings="تنظیمات سفارش و ارسال";titles.payments="پرداخت‌ها و فیش‌های واریزی";titles.table_sessions="حساب باز میزها";titles.waiter_orders="سفارش ویتر و حساب‌های حضوری";titles.final_invoices="گزارش فروش روزانه و فاکتورهای نهایی";titles.delivery_archive="آرشیو سفارش‌های پیک و تحویل‌شده";titles.staff="مدیریت دسترسی کارکنان";
-let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let closedTableSessionIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;
+let tab="dashboard";let categoryOptions=[];let reservationTableOptions=[];let orderItemsByOrder={};let finalInvoicesCache={};let orderPaymentsByOrder={};let reservationContextById={};let closedReservationIds=new Set();let closedTableSessionIds=new Set();let currentRole="";let realtimeChannel=null,realtimeRefreshTimer=null,realtimeQueued=false;let realtimeFallbackTimer=null;
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>v==null?"—":typeof v==="number"?v.toLocaleString("fa-IR"):String(v);
 function formatCell(key,value){
@@ -172,10 +172,13 @@ function scheduleRealtimeRefresh(){
 }
 function connectRealtime(){
  if(realtimeChannel)db.removeChannel(realtimeChannel);
+ if(realtimeFallbackTimer)clearInterval(realtimeFallbackTimer);
  const tables=currentRole==="waiter"?["orders","table_sessions","table_session_charges","cafe_tables"]:["reservations","orders","payments","table_sessions","table_session_charges","cafe_tables","final_invoices"];
  let channel=db.channel("moonbmoon-admin-live");
  for(const table of tables)channel=channel.on("postgres_changes",{event:"*",schema:"public",table},scheduleRealtimeRefresh);
  realtimeChannel=channel.subscribe();
+ // Keep WebSocket updates primary and reconcile any missed event periodically.
+ realtimeFallbackTimer=setInterval(scheduleRealtimeRefresh,15000);
 }
 $("dataArea").addEventListener("focusout",()=>{if(realtimeQueued)setTimeout(scheduleRealtimeRefresh,300)},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")scheduleRealtimeRefresh()});
